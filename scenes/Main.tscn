@@ -47,7 +47,7 @@ text = "Rogue Type プロトタイプ"
 [node name="HelpLabel" type="Label" parent="Content/Root"]
 layout_mode = 2
 autowrap_mode = 3
-text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。制限時間は60秒、連続正解でスコアが伸びます。shi/si など一般的なローマ字の入力揺れにも対応します。"
+text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。30秒×4セットで、セット間に報酬を選べます。"
 
 [node name="HUDPanel" type="PanelContainer" parent="Content/Root"]
 layout_mode = 2
@@ -135,3 +135,35 @@ text = "ローマ字で入力してください。"
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 text = "もう一度遊ぶ"
+
+[node name="RewardPanel" type="VBoxContainer" parent="Content/Root"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RewardStatusLabel" type="Label" parent="Content/Root/RewardPanel"]
+layout_mode = 2
+text = "報酬を選択してください。"
+
+[node name="RewardHistoryLabel" type="Label" parent="Content/Root/RewardPanel"]
+layout_mode = 2
+text = "取得済み: なし"
+
+[node name="RewardButtons" type="HBoxContainer" parent="Content/Root/RewardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BaseScoreButton" type="Button" parent="Content/Root/RewardPanel/RewardButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "基礎スコア加算"
+
+[node name="TimeButton" type="Button" parent="Content/Root/RewardPanel/RewardButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "制限時間＋5秒"
+
+[node name="NoMissButton" type="Button" parent="Content/Root/RewardPanel/RewardButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ノーミス時のスコア加算"
