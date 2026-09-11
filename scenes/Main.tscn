@@ -1,0 +1,137 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_script"]
+[ext_resource type="Theme" path="res://theme/app_theme.tres" id="2_theme"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0666667, 0.0941176, 0.152941, 1)
+
+[node name="Content" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 64
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 64
+theme_override_constants/margin_bottom = 48
+
+[node name="Root" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="TitleLabel" type="Label" parent="Content/Root"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.952941, 0.972549, 0.996078, 1)
+theme_override_font_sizes/font_size = 42
+text = "Rogue Type プロトタイプ"
+
+[node name="HelpLabel" type="Label" parent="Content/Root"]
+layout_mode = 2
+autowrap_mode = 3
+text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。制限時間は60秒、連続正解でスコアが伸びます。"
+
+[node name="HUDPanel" type="PanelContainer" parent="Content/Root"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PanelMargin" type="MarginContainer" parent="Content/Root/HUDPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 28
+
+[node name="PanelBody" type="VBoxContainer" parent="Content/Root/HUDPanel/PanelMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="StatusRow" type="HBoxContainer" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="TimeLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "残り時間: 60.0 秒"
+
+[node name="ScoreLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "スコア: 0  正答: 0  ミス: 0"
+
+[node name="StreakLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_alignment = 2
+text = "連続正解: 0  正確さ: 100%"
+
+[node name="PromptTitleLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "お題"
+
+[node name="KanaLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.431373, 0.909804, 0.717647, 1)
+theme_override_font_sizes/font_size = 56
+text = "ねこ"
+
+[node name="MeaningLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+text = "意味: 猫"
+
+[node name="RomajiHintLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+text = "お手本: neko"
+
+[node name="ProgressLabel" type="RichTextLabel" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+text = "[color=#93c5fd]neko[/color]"
+
+[node name="InputRow" type="HBoxContainer" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="InputLineEdit" type="LineEdit" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "ここにローマ字を入力"
+clear_button_enabled = true
+
+[node name="SubmitButton" type="Button" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "送信"
+
+[node name="FeedbackLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+autowrap_mode = 3
+text = "ローマ字で入力してください。"
+
+[node name="RestartButton" type="Button" parent="Content/Root"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+text = "もう一度遊ぶ"
