@@ -163,6 +163,8 @@ var is_playing := false
 
 func _ready() -> void:
 	randomize()
+	submit_button.focus_mode = Control.FOCUS_NONE
+	restart_button.focus_mode = Control.FOCUS_NONE
 	input_line_edit.text_changed.connect(_on_input_changed)
 	input_line_edit.text_submitted.connect(_on_input_submitted)
 	submit_button.pressed.connect(_submit_current_answer)
@@ -173,6 +175,7 @@ func _process(delta: float) -> void:
 	if not is_playing:
 		return
 
+	_ensure_input_focus()
 	remaining_time = max(remaining_time - delta, 0.0)
 	_update_hud()
 
@@ -229,17 +232,17 @@ func _on_input_changed(new_text: String) -> void:
 
 	var normalized := new_text.to_lower()
 	if normalized != new_text:
-		suppress_text_change = true
-		input_line_edit.text = normalized
-		input_line_edit.caret_column = normalized.length()
+		_set_input_text(normalized, true)
+		_handle_input_change(normalized)
 		return
 
+	_handle_input_change(normalized)
+
+func _handle_input_change(normalized: String) -> void:
 	if not _is_valid_prefix(normalized):
 		missed_count += 1
 		streak = 0
-		suppress_text_change = true
-		input_line_edit.text = last_valid_input
-		input_line_edit.caret_column = last_valid_input.length()
+		_set_input_text(last_valid_input, true)
 		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
 		_update_progress(last_valid_input)
 		_update_hud()
@@ -252,6 +255,40 @@ func _on_input_changed(new_text: String) -> void:
 
 func _on_input_submitted(_new_text: String) -> void:
 	_submit_current_answer()
+	_ensure_input_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_playing:
+		return
+
+	if not event is InputEventKey:
+		return
+
+	var key_event: InputEventKey = event
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
+		return
+
+	if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
+		_submit_current_answer()
+		get_viewport().set_input_as_handled()
+		return
+
+	if key_event.keycode == KEY_BACKSPACE:
+		_apply_manual_input(input_line_edit.text.substr(0, max(input_line_edit.text.length() - 1, 0)))
+		get_viewport().set_input_as_handled()
+		return
+
+	if key_event.unicode <= 0:
+		return
+
+	var input_character := char(key_event.unicode).to_lower()
+	if not _is_typing_character(input_character):
+		return
+
+	_apply_manual_input(input_line_edit.text + input_character)
+	get_viewport().set_input_as_handled()
 
 func _submit_current_answer() -> void:
 	if not is_playing or current_prompt.is_empty():
@@ -265,7 +302,7 @@ func _submit_current_answer() -> void:
 		score += 100 + (streak * 10)
 		streak += 1
 		feedback_label.text = "正解！ 次のお題へ。"
-		input_line_edit.clear()
+		_set_input_text("", true)
 		_next_prompt()
 	else:
 		missed_count += 1
@@ -274,7 +311,7 @@ func _submit_current_answer() -> void:
 		_update_progress(answer)
 
 	_update_hud()
-	input_line_edit.grab_focus()
+	_ensure_input_focus()
 
 func _finish_game() -> void:
 	if not is_playing:
@@ -449,3 +486,23 @@ func _merge_unique_variants(left: Array[String], right: Array[String]) -> Array[
 	for value in right:
 		_append_unique(merged, value)
 	return merged
+
+func _set_input_text(value: String, suppress_change: bool = false) -> void:
+	if suppress_change:
+		suppress_text_change = true
+	input_line_edit.text = value
+	input_line_edit.caret_column = value.length()
+	_ensure_input_focus()
+
+func _ensure_input_focus() -> void:
+	if not is_playing or not is_instance_valid(input_line_edit):
+		return
+	if get_viewport().gui_get_focus_owner() != input_line_edit:
+		input_line_edit.grab_focus.call_deferred()
+
+func _is_typing_character(value: String) -> bool:
+	return value.length() == 1 and ((value >= "a" and value <= "z") or value == "'" or value == "-")
+
+func _apply_manual_input(value: String) -> void:
+	_set_input_text(value, true)
+	_handle_input_change(value)
