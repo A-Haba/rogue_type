@@ -163,6 +163,7 @@ var score := 0
 var streak := 0
 var solved_count := 0
 var missed_count := 0
+var set_missed_count := 0
 var current_index := -1
 var current_prompt: Dictionary = {}
 var current_answers: Array[String] = []
@@ -203,6 +204,7 @@ func start_game() -> void:
 	streak = 0
 	solved_count = 0
 	missed_count = 0
+	set_missed_count = 0
 	current_index = -1
 	current_set = 1
 	selected_rewards.clear()
@@ -326,8 +328,6 @@ func _submit_current_answer() -> void:
 		solved_count += 1
 		score += 100 + (streak * 10)
 		score += 10 if selected_rewards.has("基礎スコア加算") else 0
-		if streak == 0 and selected_rewards.has("ノーミス時のスコア加算"):
-			score += 50
 		streak += 1
 		feedback_label.text = "正解！ 次のお題へ。"
 		_set_input_text("", true)
@@ -349,6 +349,8 @@ func _finish_game() -> void:
 	remaining_time = 0.0
 	input_line_edit.editable = false
 	submit_button.disabled = true
+	if missed_count == set_missed_count and selected_rewards.has("ノーミス時のスコア加算"):
+		score += 50
 	if current_set < TOTAL_SETS:
 		_show_reward_selection()
 	else:
@@ -381,6 +383,7 @@ func _start_next_set() -> void:
 		return
 	waiting_for_next_set = false
 	current_set += 1
+	set_missed_count = missed_count
 	remaining_time = ROUND_TIME + (5.0 if selected_rewards.has("制限時間＋5秒") else 0.0)
 	is_playing = true
 	input_line_edit.editable = true
