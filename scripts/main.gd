@@ -157,6 +157,8 @@ var missed_count := 0
 var current_index := -1
 var current_prompt: Dictionary = {}
 var current_answers: Array[String] = []
+var last_valid_input := ""
+var suppress_text_change := false
 var is_playing := false
 
 func _ready() -> void:
@@ -188,6 +190,7 @@ func start_game() -> void:
 	input_line_edit.editable = true
 	submit_button.disabled = false
 	feedback_label.text = "ローマ字で入力してください。"
+	last_valid_input = ""
 	input_line_edit.clear()
 	_next_prompt()
 	_update_hud()
@@ -210,21 +213,39 @@ func _next_prompt() -> void:
 	current_index = new_index
 	current_prompt = PROMPTS[current_index]
 	current_answers = _accepted_answers_for_prompt(current_prompt)
+	last_valid_input = ""
 	kana_label.text = current_prompt["kana"]
 	meaning_label.text = "意味: %s" % current_prompt["meaning"]
 	romaji_hint_label.text = "お手本: %s" % current_prompt["romaji"]
 	_update_progress("")
 
 func _on_input_changed(new_text: String) -> void:
+	if suppress_text_change:
+		suppress_text_change = false
+		return
+
 	if not is_playing:
 		return
 
 	var normalized := new_text.to_lower()
 	if normalized != new_text:
+		suppress_text_change = true
 		input_line_edit.text = normalized
 		input_line_edit.caret_column = normalized.length()
 		return
 
+	if not _is_valid_prefix(normalized):
+		missed_count += 1
+		streak = 0
+		suppress_text_change = true
+		input_line_edit.text = last_valid_input
+		input_line_edit.caret_column = last_valid_input.length()
+		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
+		_update_progress(last_valid_input)
+		_update_hud()
+		return
+
+	last_valid_input = normalized
 	_update_progress(normalized)
 	if _is_correct_answer(normalized):
 		_submit_current_answer()
@@ -249,7 +270,7 @@ func _submit_current_answer() -> void:
 	else:
 		missed_count += 1
 		streak = 0
-		feedback_label.text = "ミス！ 正解は %s です。修正して再挑戦できます。" % expected
+		feedback_label.text = "ミス！ 正解は %s です。" % expected
 		_update_progress(answer)
 
 	_update_hud()
@@ -295,7 +316,7 @@ func _update_progress(current_text: String) -> void:
 		return
 
 	progress_label.text = "[color=#f87171]%s[/color] [color=#9ca3af]/ %s[/color]" % [safe_current, safe_expected]
-	feedback_label.text = "入力が違います。Backspace で修正できます。"
+	feedback_label.text = "入力が違います。"
 
 func _accuracy_percent() -> int:
 	var attempts := solved_count + missed_count
