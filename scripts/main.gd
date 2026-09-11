@@ -10,7 +10,7 @@ const PROMPTS := [
 	{"kana": "おちゃ", "romaji": "ocha", "meaning": "お茶"},
 	{"kana": "ひこうき", "romaji": "hikouki", "meaning": "飛行機", "aliases": ["hikoki"]},
 	{"kana": "きっぷ", "romaji": "kippu", "meaning": "切符"},
-	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校", "aliases": ["gakko"]},
+	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校"},
 	{"kana": "きんぎょ", "romaji": "kingyo", "meaning": "金魚"},
 	{"kana": "しんかんせん", "romaji": "shinkansen", "meaning": "新幹線"},
 	{"kana": "とうきょう", "romaji": "toukyou", "meaning": "東京", "aliases": ["tokyo"]}
@@ -359,15 +359,20 @@ func _romanize_variants_from_index(kana: String, index: int) -> Array[String]:
 	if index >= kana.length():
 		return [""]
 
-	var digraph := kana.substr(index, 2)
-	if DIGRAPH_ROMAJI.has(digraph):
-		return _combine_variants(DIGRAPH_ROMAJI[digraph], _romanize_variants_from_index(kana, index + 2))
-
 	var character := kana.substr(index, 1)
 	if character == "っ":
 		return _small_tsu_variants(_romanize_variants_from_index(kana, index + 1))
 	if character == "ん":
 		return _n_variants(_romanize_variants_from_index(kana, index + 1))
+
+	var digraph := kana.substr(index, 2)
+	if DIGRAPH_ROMAJI.has(digraph):
+		var digraph_variants := _combine_variants(DIGRAPH_ROMAJI[digraph], _romanize_variants_from_index(kana, index + 2))
+		var character_variants: Array[String] = []
+		if MONOGRAPH_ROMAJI.has(character):
+			character_variants = _combine_variants(MONOGRAPH_ROMAJI[character], _romanize_variants_from_index(kana, index + 1))
+		return _merge_unique_variants(digraph_variants, character_variants)
+
 	if MONOGRAPH_ROMAJI.has(character):
 		return _combine_variants(MONOGRAPH_ROMAJI[character], _romanize_variants_from_index(kana, index + 1))
 
@@ -415,3 +420,11 @@ func _is_vowel(character: String) -> bool:
 func _append_unique(values: Array[String], value: String) -> void:
 	if not values.has(value):
 		values.append(value)
+
+func _merge_unique_variants(left: Array[String], right: Array[String]) -> Array[String]:
+	var merged: Array[String] = []
+	for value in left:
+		_append_unique(merged, value)
+	for value in right:
+		_append_unique(merged, value)
+	return merged
