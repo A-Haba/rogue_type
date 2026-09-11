@@ -47,7 +47,7 @@ text = "Rogue Type プロトタイプ"
 [node name="HelpLabel" type="Label" parent="Content/Root"]
 layout_mode = 2
 autowrap_mode = 3
-text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。制限時間は60秒、連続正解でスコアが伸びます。"
+text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。制限時間は60秒、連続正解でスコアが伸びます。shi/si など一般的なローマ字の入力揺れにも対応します。"
 
 [node name="HUDPanel" type="PanelContainer" parent="Content/Root"]
 layout_mode = 2

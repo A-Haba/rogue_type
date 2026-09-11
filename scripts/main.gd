@@ -8,13 +8,134 @@ const PROMPTS := [
 	{"kana": "すし", "romaji": "sushi", "meaning": "寿司"},
 	{"kana": "でんしゃ", "romaji": "densha", "meaning": "電車"},
 	{"kana": "おちゃ", "romaji": "ocha", "meaning": "お茶"},
-	{"kana": "ひこうき", "romaji": "hikouki", "meaning": "飛行機"},
+	{"kana": "ひこうき", "romaji": "hikouki", "meaning": "飛行機", "aliases": ["hikoki"]},
 	{"kana": "きっぷ", "romaji": "kippu", "meaning": "切符"},
-	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校"},
+	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校", "aliases": ["gakko"]},
 	{"kana": "きんぎょ", "romaji": "kingyo", "meaning": "金魚"},
 	{"kana": "しんかんせん", "romaji": "shinkansen", "meaning": "新幹線"},
-	{"kana": "とうきょう", "romaji": "toukyou", "meaning": "東京"}
+	{"kana": "とうきょう", "romaji": "toukyou", "meaning": "東京", "aliases": ["tokyo"]}
 ]
+
+const DIGRAPH_ROMAJI := {
+	"きゃ": ["kya"],
+	"きゅ": ["kyu"],
+	"きょ": ["kyo"],
+	"しゃ": ["sha", "sya"],
+	"しゅ": ["shu", "syu"],
+	"しょ": ["sho", "syo"],
+	"ちゃ": ["cha", "cya", "tya"],
+	"ちゅ": ["chu", "cyu", "tyu"],
+	"ちょ": ["cho", "cyo", "tyo"],
+	"にゃ": ["nya"],
+	"にゅ": ["nyu"],
+	"にょ": ["nyo"],
+	"ひゃ": ["hya"],
+	"ひゅ": ["hyu"],
+	"ひょ": ["hyo"],
+	"みゃ": ["mya"],
+	"みゅ": ["myu"],
+	"みょ": ["myo"],
+	"りゃ": ["rya"],
+	"りゅ": ["ryu"],
+	"りょ": ["ryo"],
+	"ぎゃ": ["gya"],
+	"ぎゅ": ["gyu"],
+	"ぎょ": ["gyo"],
+	"じゃ": ["ja", "jya", "zya"],
+	"じゅ": ["ju", "jyu", "zyu"],
+	"じょ": ["jo", "jyo", "zyo"],
+	"びゃ": ["bya"],
+	"びゅ": ["byu"],
+	"びょ": ["byo"],
+	"ぴゃ": ["pya"],
+	"ぴゅ": ["pyu"],
+	"ぴょ": ["pyo"]
+}
+
+const MONOGRAPH_ROMAJI := {
+	"あ": ["a"],
+	"い": ["i"],
+	"う": ["u"],
+	"え": ["e"],
+	"お": ["o"],
+	"か": ["ka"],
+	"き": ["ki"],
+	"く": ["ku"],
+	"け": ["ke"],
+	"こ": ["ko"],
+	"さ": ["sa"],
+	"し": ["shi", "si"],
+	"す": ["su"],
+	"せ": ["se"],
+	"そ": ["so"],
+	"た": ["ta"],
+	"ち": ["chi", "ti"],
+	"つ": ["tsu", "tu"],
+	"て": ["te"],
+	"と": ["to"],
+	"な": ["na"],
+	"に": ["ni"],
+	"ぬ": ["nu"],
+	"ね": ["ne"],
+	"の": ["no"],
+	"は": ["ha"],
+	"ひ": ["hi"],
+	"ふ": ["fu", "hu"],
+	"へ": ["he"],
+	"ほ": ["ho"],
+	"ま": ["ma"],
+	"み": ["mi"],
+	"む": ["mu"],
+	"め": ["me"],
+	"も": ["mo"],
+	"や": ["ya"],
+	"ゆ": ["yu"],
+	"よ": ["yo"],
+	"ら": ["ra"],
+	"り": ["ri"],
+	"る": ["ru"],
+	"れ": ["re"],
+	"ろ": ["ro"],
+	"わ": ["wa"],
+	"を": ["wo", "o"],
+	"ん": ["n"],
+	"が": ["ga"],
+	"ぎ": ["gi"],
+	"ぐ": ["gu"],
+	"げ": ["ge"],
+	"ご": ["go"],
+	"ざ": ["za"],
+	"じ": ["ji", "zi"],
+	"ず": ["zu"],
+	"ぜ": ["ze"],
+	"ぞ": ["zo"],
+	"だ": ["da"],
+	"ぢ": ["ji", "di"],
+	"づ": ["zu", "du"],
+	"で": ["de"],
+	"ど": ["do"],
+	"ば": ["ba"],
+	"び": ["bi"],
+	"ぶ": ["bu"],
+	"べ": ["be"],
+	"ぼ": ["bo"],
+	"ぱ": ["pa"],
+	"ぴ": ["pi"],
+	"ぷ": ["pu"],
+	"ぺ": ["pe"],
+	"ぽ": ["po"],
+	"ぁ": ["xa", "la"],
+	"ぃ": ["xi", "li"],
+	"ぅ": ["xu", "lu"],
+	"ぇ": ["xe", "le"],
+	"ぉ": ["xo", "lo"],
+	"ゃ": ["xya", "lya"],
+	"ゅ": ["xyu", "lyu"],
+	"ょ": ["xyo", "lyo"]
+}
+
+const SMALL_TSU_INPUTS := ["xtu", "ltu", "xtsu", "ltsu"]
+const VOWELS := ["a", "i", "u", "e", "o"]
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
@@ -35,6 +156,7 @@ var solved_count := 0
 var missed_count := 0
 var current_index := -1
 var current_prompt: Dictionary = {}
+var current_answers: Array[String] = []
 var is_playing := false
 
 func _ready() -> void:
@@ -87,6 +209,7 @@ func _next_prompt() -> void:
 
 	current_index = new_index
 	current_prompt = PROMPTS[current_index]
+	current_answers = _accepted_answers_for_prompt(current_prompt)
 	kana_label.text = current_prompt["kana"]
 	meaning_label.text = "意味: %s" % current_prompt["meaning"]
 	romaji_hint_label.text = "お手本: %s" % current_prompt["romaji"]
@@ -103,7 +226,7 @@ func _on_input_changed(new_text: String) -> void:
 		return
 
 	_update_progress(normalized)
-	if normalized == current_prompt.get("romaji", ""):
+	if _is_correct_answer(normalized):
 		_submit_current_answer()
 
 func _on_input_submitted(_new_text: String) -> void:
@@ -114,9 +237,9 @@ func _submit_current_answer() -> void:
 		return
 
 	var answer := input_line_edit.text.strip_edges().to_lower()
-	var expected := String(current_prompt["romaji"])
+	var expected := _primary_answer()
 
-	if answer == expected:
+	if _is_correct_answer(answer):
 		solved_count += 1
 		score += 100 + (streak * 10)
 		streak += 1
@@ -150,19 +273,23 @@ func _update_hud() -> void:
 
 func _update_progress(current_text: String) -> void:
 	var expected := String(current_prompt.get("romaji", ""))
-	if expected.is_empty():
+	if expected.is_empty() and current_answers.is_empty():
 		progress_label.text = ""
 		return
 
-	var safe_expected := _bbcode_escape(expected)
+	var reference := _reference_answer_for_input(current_text)
+	if reference.is_empty():
+		reference = expected
+
+	var safe_expected := _bbcode_escape(reference)
 	var safe_current := _bbcode_escape(current_text)
 
 	if current_text.is_empty():
 		progress_label.text = "[color=#93c5fd]%s[/color]" % safe_expected
 		return
 
-	if expected.begins_with(current_text):
-		var remaining := expected.substr(current_text.length())
+	if _is_valid_prefix(current_text):
+		var remaining := reference.substr(current_text.length())
 		progress_label.text = "[color=#34d399]%s[/color][color=#e5e7eb]%s[/color]" % [safe_current, _bbcode_escape(remaining)]
 		feedback_label.text = "その調子です。"
 		return
@@ -178,3 +305,113 @@ func _accuracy_percent() -> int:
 
 func _bbcode_escape(value: String) -> String:
 	return value.replace("[", "\\[").replace("]", "\\]")
+
+func _primary_answer() -> String:
+	return String(current_prompt.get("romaji", "")).to_lower()
+
+func _is_correct_answer(answer: String) -> bool:
+	return current_answers.has(answer)
+
+func _is_valid_prefix(text: String) -> bool:
+	if text.is_empty():
+		return true
+
+	for answer in current_answers:
+		if answer.begins_with(text):
+			return true
+
+	return false
+
+func _reference_answer_for_input(text: String) -> String:
+	if text.is_empty():
+		return _primary_answer()
+
+	for answer in current_answers:
+		if answer.begins_with(text):
+			return answer
+
+	return _primary_answer()
+
+func _accepted_answers_for_prompt(prompt: Dictionary) -> Array[String]:
+	var accepted: Array[String] = []
+	var primary := String(prompt.get("romaji", "")).to_lower()
+	if not primary.is_empty():
+		_append_unique(accepted, primary)
+
+	for variant in _romanize_variants(String(prompt.get("kana", ""))):
+		_append_unique(accepted, variant)
+
+	var aliases = prompt.get("aliases", [])
+	if aliases is Array:
+		for alias in aliases:
+			_append_unique(accepted, String(alias).to_lower())
+
+	return accepted
+
+func _romanize_variants(kana: String) -> Array[String]:
+	var variants := _romanize_variants_from_index(kana, 0)
+	var unique_variants: Array[String] = []
+	for variant in variants:
+		_append_unique(unique_variants, variant)
+	return unique_variants
+
+func _romanize_variants_from_index(kana: String, index: int) -> Array[String]:
+	if index >= kana.length():
+		return [""]
+
+	var digraph := kana.substr(index, 2)
+	if DIGRAPH_ROMAJI.has(digraph):
+		return _combine_variants(DIGRAPH_ROMAJI[digraph], _romanize_variants_from_index(kana, index + 2))
+
+	var character := kana.substr(index, 1)
+	if character == "っ":
+		return _small_tsu_variants(_romanize_variants_from_index(kana, index + 1))
+	if character == "ん":
+		return _n_variants(_romanize_variants_from_index(kana, index + 1))
+	if MONOGRAPH_ROMAJI.has(character):
+		return _combine_variants(MONOGRAPH_ROMAJI[character], _romanize_variants_from_index(kana, index + 1))
+
+	return _combine_variants([character], _romanize_variants_from_index(kana, index + 1))
+
+func _combine_variants(prefixes: Array, suffixes: Array[String]) -> Array[String]:
+	var combined: Array[String] = []
+	for prefix in prefixes:
+		for suffix in suffixes:
+			combined.append(String(prefix) + suffix)
+	return combined
+
+func _small_tsu_variants(suffixes: Array[String]) -> Array[String]:
+	var variants: Array[String] = []
+	for suffix in suffixes:
+		for small_tsu in SMALL_TSU_INPUTS:
+			_append_unique(variants, small_tsu + suffix)
+
+		if suffix.is_empty():
+			continue
+
+		var first_character := suffix.substr(0, 1)
+		if not _is_vowel(first_character):
+			_append_unique(variants, first_character + suffix)
+
+	return variants
+
+func _n_variants(suffixes: Array[String]) -> Array[String]:
+	var variants: Array[String] = []
+	for suffix in suffixes:
+		var prefixes := ["n", "nn"]
+		if not suffix.is_empty():
+			var first_character := suffix.substr(0, 1)
+			if _is_vowel(first_character) or first_character == "y" or first_character == "n":
+				prefixes = ["nn", "n'"]
+
+		for prefix in prefixes:
+			_append_unique(variants, prefix + suffix)
+
+	return variants
+
+func _is_vowel(character: String) -> bool:
+	return VOWELS.has(character)
+
+func _append_unique(values: Array[String], value: String) -> void:
+	if not values.has(value):
+		values.append(value)
