@@ -8,6 +8,7 @@ var suppress_text_change := false
 var suppressed_text := ""
 var last_valid_input := ""
 var ignore_empty_submit := false
+var effect_counts := {}
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
@@ -19,6 +20,7 @@ var ignore_empty_submit := false
 @onready var progress_label: RichTextLabel = $Content/Root/HUDPanel/PanelMargin/PanelBody/ProgressLabel
 @onready var input_line_edit: LineEdit = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/InputLineEdit
 @onready var feedback_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/FeedbackLabel
+@onready var effect_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/EffectLabel
 @onready var submit_button: Button = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/SubmitButton
 @onready var restart_button: Button = $Content/Root/RestartButton
 @onready var reward_layer: RewardLayer = $RewardLayer
@@ -96,6 +98,8 @@ func _process(delta: float) -> void:
 
 func start_game() -> void:
 	typing_game.start()
+	effect_counts.clear()
+	effect_label.text = ""
 	reward_layer.overlay.visible = false
 	input_line_edit.editable = true
 	submit_button.disabled = false
@@ -144,6 +148,7 @@ func _handle_input_change(normalized: String) -> void:
 		_set_input_text(last_valid_input, true)
 		_update_progress(last_valid_input)
 		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
+		_play_effect("miss", "MISS")
 		_update_hud()
 		return
 	last_valid_input = normalized
@@ -205,14 +210,19 @@ func _submit_current_answer() -> void:
 			ignore_empty_submit = false
 			return
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
+		_play_effect("miss", "MISS")
 	elif result["correct"]:
 		feedback_label.text = "正解！ 次のお題へ。"
+		_play_effect("correct", "正解！")
+		if streak >= 2:
+			_play_effect("streak", "%d連続正解！" % streak)
 		last_valid_input = ""
 		ignore_empty_submit = true
 		_set_input_text("", true)
 		_update_prompt_view()
 	else:
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
+		_play_effect("miss", "MISS")
 	_update_progress(input_line_edit.text if not result["correct"] else "")
 	_update_hud()
 	_ensure_input_focus()
@@ -222,6 +232,9 @@ func _finish_game() -> void:
 		return
 	typing_game.finish_set()
 	typing_game.clear_set()
+	_play_effect("stage_clear" if typing_game.state.last_set_cleared else "stage_failed", "STAGE CLEAR!" if typing_game.state.last_set_cleared else "STAGE FAILED")
+	if typing_game.is_boss_set():
+		_play_effect("boss_defeat", "中ボス撃破！")
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
@@ -230,6 +243,8 @@ func _finish_game() -> void:
 		feedback_label.text = "報酬を選択してください。"
 	else:
 		game_result = "clear" if typing_game.all_sets_cleared else "failed"
+		if game_result == "clear":
+			_play_effect("game_clear", "全ステージクリア！")
 		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
 
@@ -242,6 +257,7 @@ func _select_reward(index: int) -> void:
 		return
 	reward_layer.confirm_selection(reward_name)
 	feedback_label.text = "%sを獲得！ Enter / Spaceで次のセットを開始します。" % reward_name
+	_play_effect("reward", "報酬獲得！")
 
 func _start_next_set() -> void:
 	if not waiting_for_next_set:
@@ -326,3 +342,17 @@ func _ensure_input_focus() -> void:
 func _apply_manual_input(value: String) -> void:
 	_set_input_text(value, true)
 	_handle_input_change(value.to_lower())
+
+func _play_effect(effect_name: String, text: String) -> void:
+	effect_counts[effect_name] = int(effect_counts.get(effect_name, 0)) + 1
+	effect_label.text = text
+	effect_label.modulate = Color.WHITE
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(effect_label, "modulate:a", 0.0, 0.7)
+	tween.tween_property(effect_label, "scale", Vector2(1.15, 1.15), 0.18)
+	tween.chain().tween_callback(func() -> void:
+		effect_label.text = ""
+		effect_label.modulate.a = 1.0
+		effect_label.scale = Vector2.ONE
+	)
