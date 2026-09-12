@@ -300,9 +300,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
-	if not is_playing:
-		return
-
 	if not event is InputEventKey:
 		return
 
