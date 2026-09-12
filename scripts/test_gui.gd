@@ -9,6 +9,13 @@ func _init() -> void:
 	await process_frame
 	_assert(main.is_playing, "game should start in GUI mode")
 	_assert(main.current_set == 1, "game should start at set 1")
+	main.current_prompt = {"kana": "し", "romaji": "shi"}
+	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
+	main.solved_count = 0
+	main._apply_manual_input("shi")
+	_assert(main.solved_count == 1, "correct input should be submitted automatically")
+	_assert(main.input_line_edit.text.is_empty(), "input should clear after automatic submission")
+	main.start_game()
 	main.selected_rewards.append("ノーミス時のスコア加算")
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
