@@ -459,6 +459,12 @@ func _reward_max_stacks(reward_name: String) -> int:
 			return int(reward.get("max_stacks", -1))
 	return -1
 
+func _has_reward_definition(reward_name: String) -> bool:
+	for reward in REWARD_DEFINITIONS:
+		if String(reward.get("name", "")) == reward_name:
+			return true
+	return false
+
 func _reward_stack_count(reward_name: String) -> int:
 	var count := 0
 	for selected_reward in selected_rewards:
@@ -467,7 +473,7 @@ func _reward_stack_count(reward_name: String) -> int:
 	return count
 
 func _can_select_reward(reward_name: String) -> bool:
-	if reward_name.is_empty():
+	if reward_name.is_empty() or not _has_reward_definition(reward_name):
 		return false
 	var max_stacks := _reward_max_stacks(reward_name)
 	return max_stacks < 0 or _reward_stack_count(reward_name) < max_stacks
