@@ -9,6 +9,9 @@ func _init() -> void:
 	await process_frame
 	_assert(main.is_playing, "game should start in GUI mode")
 	_assert(main.current_set == 1, "game should start at set 1")
+	_assert(main.stage_label.text.contains("STAGE 1/4"), "stage progress should be visible")
+	_assert(main.reward_effect_label.text == "報酬効果: なし", "reward effect should be visible")
+	_assert(main.state_label.text == "通常ステージ", "normal stage state should be visible")
 	main.current_prompt = {"kana": "し", "romaji": "shi"}
 	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
 	main.solved_count = 0
@@ -24,12 +27,14 @@ func _init() -> void:
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
+	_assert(main.state_label.text == "通常ステージ", "intermediate set should remain playable state")
 	main._select_reward(1)
 	_assert(main.waiting_for_next_set, "reward selection should wait for input")
 	_assert(not main.is_playing, "next set should not start before input")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
 	main._finish_game()
+	_assert(main.state_label.text == "失敗・再挑戦" or main.state_label.text == "クリア", "final result state should be visible")
 	main._select_reward(1)
 	_assert(main._reward_stack_count("制限時間＋5秒") == 2, "time reward should be selected twice")
 	main._unhandled_input(_key_event(KEY_ENTER))
