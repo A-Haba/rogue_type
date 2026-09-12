@@ -6,9 +6,11 @@ var rules := RomajiRules.new()
 var current_index := -1
 var current_prompt: Dictionary = {}
 var current_answers: Array[String] = []
+var all_sets_cleared := true
 
 func start() -> void:
 	randomize()
+	all_sets_cleared = true
 	state.reset()
 	_next_prompt()
 
@@ -20,6 +22,7 @@ func set_score() -> int:
 
 func clear_set() -> bool:
 	state.last_set_cleared = set_score() >= state.target_score
+	all_sets_cleared = all_sets_cleared and state.last_set_cleared
 	return state.last_set_cleared
 
 func tick(delta: float) -> bool:
@@ -28,7 +31,7 @@ func tick(delta: float) -> bool:
 	state.remaining_time = max(state.remaining_time - delta, 0.0)
 	return state.remaining_time <= 0.0
 
-func submit_answer(answer: String, base_reward_stacks: int = 0) -> Dictionary:
+func submit_answer(answer: String, base_reward_stacks: int = 0, combo_reward_stacks: int = 0) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
 	var expected := primary_answer()
 	if normalized.is_empty():
@@ -41,7 +44,7 @@ func submit_answer(answer: String, base_reward_stacks: int = 0) -> Dictionary:
 		state.streak = 0
 		return {"correct": false, "empty": false, "expected": expected}
 	state.solved_count += 1
-	state.score += GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE) + (10 * base_reward_stacks)
+	state.score += GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE * (1 + combo_reward_stacks)) + (10 * base_reward_stacks)
 	state.streak += 1
 	_next_prompt()
 	return {"correct": true, "empty": false, "expected": expected}

@@ -63,6 +63,7 @@ var target_score: int:
 	get: return typing_game.state.target_score
 var game_result: String:
 	get: return typing_game.state.game_result
+	set(value): typing_game.state.game_result = value
 var current_index: int:
 	get: return typing_game.current_index
 	set(value): typing_game.current_index = value
@@ -194,7 +195,11 @@ func _submit_current_answer() -> void:
 	if not is_playing or current_prompt.is_empty():
 		return
 	var expected := typing_game.primary_answer()
-	var result := typing_game.submit_answer(input_line_edit.text, typing_game.state.reward_stack_count(GameConfig.BASE_SCORE_REWARD))
+	var result := typing_game.submit_answer(
+		input_line_edit.text,
+		typing_game.state.reward_stack_count(GameConfig.BASE_SCORE_REWARD),
+		typing_game.state.reward_stack_count(GameConfig.COMBO_REWARD)
+	)
 	if result["empty"]:
 		if ignore_empty_submit:
 			ignore_empty_submit = false
@@ -216,7 +221,7 @@ func _finish_game() -> void:
 	if not is_playing:
 		return
 	typing_game.finish_set()
-	var cleared := typing_game.clear_set()
+	typing_game.clear_set()
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
@@ -224,8 +229,8 @@ func _finish_game() -> void:
 		reward_layer.show_selection(current_set, selected_rewards, Callable(self, "_can_select_reward"))
 		feedback_label.text = "報酬を選択してください。"
 	else:
-		game_result = "clear" if cleared else "failed"
-		feedback_label.text = ("クリア！" if cleared else "目標未達成…再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
+		game_result = "clear" if typing_game.all_sets_cleared else "failed"
+		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
 
 func _select_reward(index: int) -> void:
@@ -254,7 +259,9 @@ func _update_hud() -> void:
 	time_label.text = "セット %d/%d%s  残り時間: %.1f 秒" % [current_set, TOTAL_SETS, "  中ボス" if typing_game.is_boss_set() else "", remaining_time]
 	score_label.text = "スコア: %d  正答: %d  ミス: %d" % [score, solved_count, missed_count]
 	streak_label.text = "連続正解: %d  正確さ: %d%%" % [streak, _accuracy_percent()]
-	category_label.text = "目標スコア: %d  セット獲得: %d" % [target_score, typing_game.set_score()]
+	var category := String(current_prompt.get("category", "ことば"))
+	var difficulty := int(current_prompt.get("difficulty", 2))
+	category_label.text = "カテゴリ: %s  難易度: %d  / 目標: %d  セット獲得: %d" % [category, difficulty, target_score, typing_game.set_score()]
 
 func _update_progress(current_text: String) -> void:
 	var expected := typing_game.primary_answer()
