@@ -462,7 +462,16 @@ func _small_tsu_variants(suffixes: Array[String]) -> Array[String]:
 func _n_variants(suffixes: Array[String]) -> Array[String]:
 	var variants: Array[String] = []
 	for suffix in suffixes:
+		if suffix.is_empty():
+			_append_unique(variants, "nn")
+			continue
+
+		_append_unique(variants, "n" + suffix)
 		_append_unique(variants, "nn" + suffix)
+
+		var first_character := suffix.substr(0, 1)
+		if _is_vowel(first_character) or first_character == "y" or first_character == "n":
+			_append_unique(variants, "n'" + suffix)
 
 	return variants
 
