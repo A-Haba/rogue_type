@@ -12,6 +12,7 @@ var ignore_empty_submit := false
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
 @onready var streak_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/StreakLabel
+@onready var category_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/CategoryLabel
 @onready var kana_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/KanaLabel
 @onready var meaning_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/MeaningLabel
 @onready var romaji_hint_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/RomajiHintLabel
@@ -58,6 +59,10 @@ var is_playing: bool:
 var waiting_for_next_set: bool:
 	get: return typing_game.state.waiting_for_next_set
 	set(value): typing_game.state.waiting_for_next_set = value
+var target_score: int:
+	get: return typing_game.state.target_score
+var game_result: String:
+	get: return typing_game.state.game_result
 var current_index: int:
 	get: return typing_game.current_index
 	set(value): typing_game.current_index = value
@@ -111,6 +116,9 @@ func _update_prompt_view() -> void:
 	kana_label.text = current_prompt["kana"]
 	meaning_label.text = "意味: %s" % current_prompt["meaning"]
 	romaji_hint_label.text = "お手本: %s" % current_prompt["romaji"]
+	var category := String(current_prompt.get("category", "ことば"))
+	var difficulty := int(current_prompt.get("difficulty", 2))
+	category_label.text = "カテゴリ: %s  難易度: %d  / 目標: %d" % [category, difficulty, target_score]
 	_update_progress("")
 
 func _on_input_changed(new_text: String) -> void:
@@ -208,6 +216,7 @@ func _finish_game() -> void:
 	if not is_playing:
 		return
 	typing_game.finish_set()
+	var cleared := typing_game.clear_set()
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
@@ -215,7 +224,8 @@ func _finish_game() -> void:
 		reward_layer.show_selection(current_set, selected_rewards, Callable(self, "_can_select_reward"))
 		feedback_label.text = "報酬を選択してください。"
 	else:
-		feedback_label.text = "全4セット終了！ スコア %d、正答 %d、ミス %d。もう一度遊ぶで再開できます。" % [score, solved_count, missed_count]
+		game_result = "clear" if cleared else "failed"
+		feedback_label.text = ("クリア！" if cleared else "目標未達成…再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
 
 func _select_reward(index: int) -> void:
@@ -241,9 +251,10 @@ func _start_next_set() -> void:
 	input_line_edit.grab_focus()
 
 func _update_hud() -> void:
-	time_label.text = "セット %d/%d  残り時間: %.1f 秒" % [current_set, TOTAL_SETS, remaining_time]
+	time_label.text = "セット %d/%d%s  残り時間: %.1f 秒" % [current_set, TOTAL_SETS, "  中ボス" if typing_game.is_boss_set() else "", remaining_time]
 	score_label.text = "スコア: %d  正答: %d  ミス: %d" % [score, solved_count, missed_count]
 	streak_label.text = "連続正解: %d  正確さ: %d%%" % [streak, _accuracy_percent()]
+	category_label.text = "目標スコア: %d  セット獲得: %d" % [target_score, typing_game.set_score()]
 
 func _update_progress(current_text: String) -> void:
 	var expected := typing_game.primary_answer()

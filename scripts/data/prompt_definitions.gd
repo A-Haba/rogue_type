@@ -2,9 +2,9 @@ class_name PromptDefinitions
 extends RefCounted
 
 const PROMPTS := [
-	{"kana": "ねこ", "romaji": "neko", "meaning": "猫"},
-	{"kana": "いぬ", "romaji": "inu", "meaning": "犬"},
-	{"kana": "さくら", "romaji": "sakura", "meaning": "桜"},
+	{"kana": "ねこ", "romaji": "neko", "meaning": "猫", "category": "どうぶつ", "difficulty": 1},
+	{"kana": "いぬ", "romaji": "inu", "meaning": "犬", "category": "どうぶつ", "difficulty": 1},
+	{"kana": "さくら", "romaji": "sakura", "meaning": "桜", "category": "しぜん", "difficulty": 1},
 	{"kana": "すし", "romaji": "sushi", "meaning": "寿司"},
 	{"kana": "でんしゃ", "romaji": "dennsha", "meaning": "電車"},
 	{"kana": "おちゃ", "romaji": "ocha", "meaning": "お茶"},

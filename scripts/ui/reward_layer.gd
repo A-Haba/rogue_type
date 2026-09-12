@@ -10,6 +10,7 @@ signal reward_selected(index: int)
 	$Overlay/RewardCard/RewardPanel/RewardButtons/BaseScoreButton,
 	$Overlay/RewardCard/RewardPanel/RewardButtons/TimeButton,
 	$Overlay/RewardCard/RewardPanel/RewardButtons/NoMissButton,
+	$Overlay/RewardCard/RewardPanel/RewardButtons/ComboButton,
 ]
 
 func _ready() -> void:

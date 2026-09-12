@@ -12,6 +12,16 @@ func start() -> void:
 	state.reset()
 	_next_prompt()
 
+func is_boss_set() -> bool:
+	return GameConfig.BOSS_SETS.has(state.current_set)
+
+func set_score() -> int:
+	return state.score - state.set_start_score
+
+func clear_set() -> bool:
+	state.last_set_cleared = set_score() >= state.target_score
+	return state.last_set_cleared
+
 func tick(delta: float) -> bool:
 	if not state.is_playing:
 		return false
@@ -47,6 +57,8 @@ func finish_set() -> void:
 func start_next_set() -> void:
 	state.waiting_for_next_set = false
 	state.current_set += 1
+	state.set_start_score = state.score
+	state.target_score = GameConfig.TARGET_SCORE_PER_SET + (100 * maxi(state.current_set - 1, 0))
 	state.set_missed_count = state.missed_count
 	state.set_submitted_count = state.submitted_count
 	state.remaining_time = GameConfig.ROUND_TIME + (5.0 * state.reward_stack_count(GameConfig.TIME_REWARD))
