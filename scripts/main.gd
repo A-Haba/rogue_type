@@ -369,7 +369,7 @@ func _select_reward(index: int) -> void:
 	if is_playing or waiting_for_next_set or index < 0 or index >= reward_buttons.size():
 		return
 	var reward_names := ["基礎スコア加算", "制限時間＋5秒", "ノーミス時のスコア加算"]
-	var reward_name := reward_names[index]
+	var reward_name: String = reward_names[index]
 	selected_rewards.append(reward_name)
 	reward_panel.visible = false
 	waiting_for_next_set = true
