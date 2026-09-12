@@ -12,7 +12,7 @@ const PROMPTS := [
 	{"kana": "きっぷ", "romaji": "kippu", "meaning": "切符"},
 	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校"},
 	{"kana": "きんぎょ", "romaji": "kinngyo", "meaning": "金魚"},
-	{"kana": "しんかんせん", "romaji": "shinnkannsen", "meaning": "新幹線"},
+	{"kana": "しんかんせん", "romaji": "shinnkannsenn", "meaning": "新幹線"},
 	{"kana": "とうきょう", "romaji": "toukyou", "meaning": "東京", "aliases": ["tokyo"]}
 ]
 
