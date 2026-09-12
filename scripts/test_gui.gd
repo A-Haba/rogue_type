@@ -3,7 +3,7 @@ extends SceneTree
 var failures: Array[String] = []
 
 func _init() -> void:
-	var main: MainController = preload("res://scenes/Main.tscn").instantiate()
+	var main: Variant = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	await process_frame

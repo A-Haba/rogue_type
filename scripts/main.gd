@@ -1,5 +1,4 @@
 extends Control
-class_name MainController
 
 const ROUND_TIME := 30.0
 const TOTAL_SETS := 4
