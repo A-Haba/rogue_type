@@ -27,3 +27,25 @@ jobs:
             .godot/
             /root/.local/share/godot/app_userdata/
           if-no-files-found: ignore
+  gui-smoke:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends xvfb
+      - name: Run GUI smoke test
+        run: xvfb-run -a godot --path . --script res://scripts/test_gui.gd
+      - name: Upload GUI screenshot and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-gui-debug
+          path: |
+            /tmp/rogue_type_gui.png
+            .godot/
+            /root/.local/share/godot/app_userdata/
+          if-no-files-found: ignore

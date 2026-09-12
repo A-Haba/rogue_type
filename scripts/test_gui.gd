@@ -1,0 +1,39 @@
+extends SceneTree
+
+var failures: Array[String] = []
+
+func _init() -> void:
+	var main: MainController = preload("res://scenes/Main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	_assert(main.is_playing, "game should start in GUI mode")
+	_assert(main.current_set == 1, "game should start at set 1")
+	main._finish_game()
+	_assert(main.reward_panel.visible, "reward panel should appear after a set")
+	main._select_reward(1)
+	_assert(main.waiting_for_next_set, "reward selection should wait for input")
+	_assert(not main.is_playing, "next set should not start before input")
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
+	var image: Image = main.get_viewport().get_texture().get_image()
+	image.save_png("/tmp/rogue_type_gui.png")
+	main.queue_free()
+	await process_frame
+	if failures.is_empty():
+		print("GUI smoke test passed.")
+		quit(0)
+	else:
+		for failure in failures:
+			push_error(failure)
+		quit(1)
+
+func _key_event(code: Key) -> InputEventKey:
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	return event
+
+func _assert(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)

@@ -30,6 +30,14 @@ godot --headless --path . --editor --quit
 godot --headless --path . --script res://scripts/test_main.gd
 ```
 
+GUIスモークテストはXvfb上で実行できます。
+
+```sh
+xvfb-run -a godot --path . --script res://scripts/test_gui.gd
+```
+
+このテストはゲーム起動、報酬選択、Enterによる次セット開始を確認し、`/tmp/rogue_type_gui.png`に画面を保存します。CIでは失敗時にログとスクリーンショットをArtifactとして保存します。
+
 ## 手動確認チェックリスト
 
 - [ ] セット終了後に報酬パネルが表示される
