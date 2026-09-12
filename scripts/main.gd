@@ -323,6 +323,7 @@ func _finish_game() -> void:
 	input_line_edit.editable = false
 	submit_button.disabled = true
 	feedback_label.text = "時間切れ！ スコア %d、正答 %d、ミス %d。「もう一度遊ぶ」で再開できます。" % [score, solved_count, missed_count]
+	restart_button.grab_focus()
 	_update_hud()
 
 func _update_hud() -> void:
