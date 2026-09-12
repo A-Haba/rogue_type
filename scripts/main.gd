@@ -1,6 +1,7 @@
 extends Control
 
-const ROUND_TIME := 60.0
+const ROUND_TIME := 30.0
+const TOTAL_SETS := 4
 const PROMPTS := [
 	{"kana": "ねこ", "romaji": "neko", "meaning": "猫"},
 	{"kana": "いぬ", "romaji": "inu", "meaning": "犬"},
@@ -136,6 +137,11 @@ const MONOGRAPH_ROMAJI := {
 
 const SMALL_TSU_INPUTS := ["xtu", "ltu", "xtsu", "ltsu"]
 const VOWELS := ["a", "i", "u", "e", "o"]
+const REWARD_DEFINITIONS := [
+	{"name": "基礎スコア加算", "max_stacks": -1},
+	{"name": "制限時間＋5秒", "max_stacks": -1},
+	{"name": "ノーミス時のスコア加算", "max_stacks": -1},
+]
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
@@ -148,18 +154,33 @@ const VOWELS := ["a", "i", "u", "e", "o"]
 @onready var feedback_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/FeedbackLabel
 @onready var submit_button: Button = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/SubmitButton
 @onready var restart_button: Button = $Content/Root/RestartButton
+@onready var reward_overlay: Control = $RewardLayer/Overlay
+@onready var reward_panel: VBoxContainer = $RewardLayer/Overlay/RewardCard/RewardPanel
+@onready var reward_status_label: Label = $RewardLayer/Overlay/RewardCard/RewardPanel/RewardStatusLabel
+@onready var reward_history_label: Label = $RewardLayer/Overlay/RewardCard/RewardPanel/RewardHistoryLabel
+@onready var reward_buttons: Array[Button] = [
+	$RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons/BaseScoreButton,
+	$RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons/TimeButton,
+	$RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons/NoMissButton,
+]
 
 var remaining_time := ROUND_TIME
 var score := 0
 var streak := 0
 var solved_count := 0
 var missed_count := 0
+var set_missed_count := 0
+var submitted_count := 0
+var set_submitted_count := 0
 var current_index := -1
 var current_prompt: Dictionary = {}
 var current_answers: Array[String] = []
 var last_valid_input := ""
 var suppress_text_change := false
 var is_playing := false
+var current_set := 1
+var selected_rewards: Array[String] = []
+var waiting_for_next_set := false
 
 func _ready() -> void:
 	randomize()
@@ -169,6 +190,16 @@ func _ready() -> void:
 	input_line_edit.text_submitted.connect(_on_input_submitted)
 	submit_button.pressed.connect(_submit_current_answer)
 	restart_button.pressed.connect(start_game)
+	for index in reward_buttons.size():
+		var reward_name := _reward_name_by_index(index)
+		if reward_name.is_empty():
+			reward_buttons[index].visible = false
+			reward_buttons[index].disabled = true
+			continue
+		reward_buttons[index].text = reward_name
+		reward_buttons[index].visible = true
+		reward_buttons[index].pressed.connect(_select_reward.bind(index))
+	reward_overlay.visible = false
 	start_game()
 
 func _process(delta: float) -> void:
@@ -188,8 +219,15 @@ func start_game() -> void:
 	streak = 0
 	solved_count = 0
 	missed_count = 0
+	set_missed_count = 0
+	submitted_count = 0
+	set_submitted_count = 0
 	current_index = -1
+	current_set = 1
+	selected_rewards.clear()
+	waiting_for_next_set = false
 	is_playing = true
+	reward_overlay.visible = false
 	input_line_edit.editable = true
 	submit_button.disabled = false
 	feedback_label.text = "ローマ字で入力してください。"
@@ -256,6 +294,12 @@ func _on_input_submitted(_new_text: String) -> void:
 	_ensure_input_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if waiting_for_next_set and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE:
+			_start_next_set()
+			get_viewport().set_input_as_handled()
+		return
+
 	if not event is InputEventKey:
 		return
 
@@ -297,10 +341,20 @@ func _submit_current_answer() -> void:
 
 	var answer := input_line_edit.text.strip_edges().to_lower()
 	var expected := _primary_answer()
+	if answer.is_empty():
+		missed_count += 1
+		streak = 0
+		feedback_label.text = "ミス！ 正解は %s です。" % expected
+		_update_progress(answer)
+		_update_hud()
+		_ensure_input_focus()
+		return
+	submitted_count += 1
 
 	if _is_correct_answer(answer):
 		solved_count += 1
 		score += 100 + (streak * 10)
+		score += 10 * _reward_stack_count("基礎スコア加算")
 		streak += 1
 		feedback_label.text = "正解！ 次のお題へ。"
 		_set_input_text("", true)
@@ -322,12 +376,64 @@ func _finish_game() -> void:
 	remaining_time = 0.0
 	input_line_edit.editable = false
 	submit_button.disabled = true
-	feedback_label.text = "時間切れ！ スコア %d、正答 %d、ミス %d。「もう一度遊ぶ」で再開できます。" % [score, solved_count, missed_count]
-	restart_button.grab_focus()
+	var submissions_in_set := submitted_count - set_submitted_count
+	var missed_in_set := missed_count - set_missed_count
+	if submissions_in_set > 0 and missed_in_set == 0:
+		score += 50 * _reward_stack_count("ノーミス時のスコア加算")
+	if current_set < TOTAL_SETS:
+		input_line_edit.release_focus()
+		_show_reward_selection()
+	else:
+		feedback_label.text = "全4セット終了！ スコア %d、正答 %d、ミス %d。もう一度遊ぶで再開できます。" % [score, solved_count, missed_count]
 	_update_hud()
 
+func _show_reward_selection() -> void:
+	reward_overlay.visible = true
+	reward_status_label.text = "セット%d終了。次の報酬を1つ選んでください。" % current_set
+	reward_history_label.text = "取得済み: %s" % _reward_history_text()
+	for index in reward_buttons.size():
+		var reward_name := _reward_name_by_index(index)
+		var is_defined := not reward_name.is_empty()
+		reward_buttons[index].visible = is_defined
+		reward_buttons[index].disabled = not is_defined or not _can_select_reward(reward_name)
+	feedback_label.text = "報酬を選択してください。"
+
+func _select_reward(index: int) -> void:
+	if is_playing or waiting_for_next_set or index < 0 or index >= reward_buttons.size():
+		return
+	var reward_name := _reward_name_by_index(index)
+	if reward_name.is_empty():
+		return
+	if not _can_select_reward(reward_name):
+		feedback_label.text = "%sはこれ以上選べません。" % reward_name
+		return
+	selected_rewards.append(reward_name)
+	reward_overlay.visible = false
+	waiting_for_next_set = true
+	reward_status_label.text = "選択済み: %s" % reward_name
+	feedback_label.text = "%sを獲得！ Enter / Spaceで次のセットを開始します。" % reward_name
+	for button in reward_buttons:
+		button.disabled = true
+
+func _start_next_set() -> void:
+	if not waiting_for_next_set:
+		return
+	waiting_for_next_set = false
+	current_set += 1
+	set_missed_count = missed_count
+	set_submitted_count = submitted_count
+	remaining_time = ROUND_TIME + (5.0 * float(_reward_stack_count("制限時間＋5秒")))
+	is_playing = true
+	input_line_edit.editable = true
+	submit_button.disabled = false
+	last_valid_input = ""
+	input_line_edit.clear()
+	_next_prompt()
+	_update_hud()
+	input_line_edit.grab_focus()
+
 func _update_hud() -> void:
-	time_label.text = "残り時間: %.1f 秒" % remaining_time
+	time_label.text = "セット %d/%d  残り時間: %.1f 秒" % [current_set, TOTAL_SETS, remaining_time]
 	score_label.text = "スコア: %d  正答: %d  ミス: %d" % [score, solved_count, missed_count]
 	streak_label.text = "連続正解: %d  正確さ: %d%%" % [streak, _accuracy_percent()]
 
@@ -368,6 +474,55 @@ func _bbcode_escape(value: String) -> String:
 
 func _primary_answer() -> String:
 	return String(current_prompt.get("romaji", "")).to_lower()
+
+func _reward_name_by_index(index: int) -> String:
+	if index < 0 or index >= REWARD_DEFINITIONS.size():
+		return ""
+	return String(REWARD_DEFINITIONS[index].get("name", ""))
+
+func _reward_max_stacks(reward_name: String) -> int:
+	for reward in REWARD_DEFINITIONS:
+		if String(reward.get("name", "")) == reward_name:
+			return int(reward.get("max_stacks", -1))
+	return -1
+
+func _has_reward_definition(reward_name: String) -> bool:
+	for reward in REWARD_DEFINITIONS:
+		if String(reward.get("name", "")) == reward_name:
+			return true
+	return false
+
+func _reward_stack_count(reward_name: String) -> int:
+	var count := 0
+	for selected_reward in selected_rewards:
+		if selected_reward == reward_name:
+			count += 1
+	return count
+
+func _can_select_reward(reward_name: String) -> bool:
+	if reward_name.is_empty() or not _has_reward_definition(reward_name):
+		return false
+	var max_stacks := _reward_max_stacks(reward_name)
+	return max_stacks < 0 or _reward_stack_count(reward_name) < max_stacks
+
+func _reward_history_text() -> String:
+	if selected_rewards.is_empty():
+		return "なし"
+	var reward_order: Array[String] = []
+	var reward_counts := {}
+	for reward_name in selected_rewards:
+		if not reward_counts.has(reward_name):
+			reward_order.append(reward_name)
+			reward_counts[reward_name] = 0
+		reward_counts[reward_name] = int(reward_counts[reward_name]) + 1
+	var history_parts: Array[String] = []
+	for reward_name in reward_order:
+		var count: int = int(reward_counts[reward_name])
+		if count > 1:
+			history_parts.append("%s×%d" % [reward_name, count])
+		else:
+			history_parts.append(reward_name)
+	return ", ".join(history_parts)
 
 func _is_correct_answer(answer: String) -> bool:
 	return current_answers.has(answer)

@@ -1,0 +1,47 @@
+extends SceneTree
+
+var failures: Array[String] = []
+
+func _init() -> void:
+	var main: Variant = preload("res://scenes/Main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	_assert(main.is_playing, "game should start in GUI mode")
+	_assert(main.current_set == 1, "game should start at set 1")
+	main.selected_rewards.append("ノーミス時のスコア加算")
+	main._finish_game()
+	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
+	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
+	main._select_reward(1)
+	_assert(main.waiting_for_next_set, "reward selection should wait for input")
+	_assert(not main.is_playing, "next set should not start before input")
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
+	main._finish_game()
+	main._select_reward(1)
+	_assert(main._reward_stack_count("制限時間＋5秒") == 2, "time reward should be selected twice")
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.is_playing and main.current_set == 3, "second reward selection should also start the next set")
+	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
+	var image: Image = main.get_viewport().get_texture().get_image()
+	image.save_png("/tmp/rogue_type_gui.png")
+	main.queue_free()
+	await process_frame
+	if failures.is_empty():
+		print("GUI smoke test passed.")
+		quit(0)
+	else:
+		for failure in failures:
+			push_error(failure)
+		quit(1)
+
+func _key_event(code: Key) -> InputEventKey:
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	return event
+
+func _assert(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
