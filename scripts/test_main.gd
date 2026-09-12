@@ -4,7 +4,11 @@ var failures: Array[String] = []
 
 func _init() -> void:
 	var main := preload("res://scripts/main.gd").new()
+	main.current_prompt = {"kana": "し", "romaji": "shi"}
+	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
 	_assert(main._is_correct_answer("si"), "shi/si variants should be accepted")
+	main.current_prompt = {"kana": "ねこ", "romaji": "neko"}
+	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
 	_assert(main._is_correct_answer("neko"), "primary romaji should be accepted")
 	_assert(not main._is_correct_answer("nekx"), "invalid romaji should be rejected")
 	_assert(main._is_valid_prefix("ne"), "valid prefixes should be accepted")
