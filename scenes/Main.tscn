@@ -136,34 +136,69 @@ custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 text = "もう一度遊ぶ"
 
-[node name="RewardPanel" type="VBoxContainer" parent="Content/Root"]
-visible = false
-layout_mode = 2
-theme_override_constants/separation = 8
+[node name="RewardLayer" type="CanvasLayer" parent="."]
+layer = 10
 
-[node name="RewardStatusLabel" type="Label" parent="Content/Root/RewardPanel"]
-layout_mode = 2
-text = "報酬を選択してください。"
+[node name="Overlay" type="Control" parent="RewardLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
 
-[node name="RewardHistoryLabel" type="Label" parent="Content/Root/RewardPanel"]
-layout_mode = 2
-text = "取得済み: なし"
+[node name="Dimmer" type="ColorRect" parent="RewardLayer/Overlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.07, 0.88)
 
-[node name="RewardButtons" type="HBoxContainer" parent="Content/Root/RewardPanel"]
+[node name="RewardCard" type="PanelContainer" parent="RewardLayer/Overlay"]
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -120.0
+offset_right = 360.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="RewardPanel" type="VBoxContainer" parent="RewardLayer/Overlay/RewardCard"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="BaseScoreButton" type="Button" parent="Content/Root/RewardPanel/RewardButtons"]
+[node name="RewardStatusLabel" type="Label" parent="RewardLayer/Overlay/RewardCard/RewardPanel"]
+layout_mode = 2
+text = "報酬を選択してください。"
+
+[node name="RewardHistoryLabel" type="Label" parent="RewardLayer/Overlay/RewardCard/RewardPanel"]
+layout_mode = 2
+text = "取得済み: なし"
+
+[node name="RewardButtons" type="HBoxContainer" parent="RewardLayer/Overlay/RewardCard/RewardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BaseScoreButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "基礎スコア加算"
 
-[node name="TimeButton" type="Button" parent="Content/Root/RewardPanel/RewardButtons"]
+[node name="TimeButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "制限時間＋5秒"
 
-[node name="NoMissButton" type="Button" parent="Content/Root/RewardPanel/RewardButtons"]
+[node name="NoMissButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "ノーミス時のスコア加算"

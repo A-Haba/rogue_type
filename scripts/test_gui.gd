@@ -10,7 +10,7 @@ func _init() -> void:
 	_assert(main.is_playing, "game should start in GUI mode")
 	_assert(main.current_set == 1, "game should start at set 1")
 	main._finish_game()
-	_assert(main.reward_panel.visible, "reward panel should appear after a set")
+	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
 	main._select_reward(1)
 	_assert(main.waiting_for_next_set, "reward selection should wait for input")
 	_assert(not main.is_playing, "next set should not start before input")

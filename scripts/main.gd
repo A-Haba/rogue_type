@@ -150,13 +150,14 @@ const VOWELS := ["a", "i", "u", "e", "o"]
 @onready var feedback_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/FeedbackLabel
 @onready var submit_button: Button = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/SubmitButton
 @onready var restart_button: Button = $Content/Root/RestartButton
-@onready var reward_panel: VBoxContainer = $Content/Root/RewardPanel
-@onready var reward_status_label: Label = $Content/Root/RewardPanel/RewardStatusLabel
-@onready var reward_history_label: Label = $Content/Root/RewardPanel/RewardHistoryLabel
+@onready var reward_overlay: Control = $RewardLayer/Overlay
+@onready var reward_panel: VBoxContainer = $RewardLayer/Overlay/RewardCard/RewardPanel
+@onready var reward_status_label: Label = $RewardLayer/Overlay/RewardCard/RewardPanel/RewardStatusLabel
+@onready var reward_history_label: Label = $RewardLayer/Overlay/RewardCard/RewardPanel/RewardHistoryLabel
 @onready var reward_buttons: Array[Button] = [
-	$Content/Root/RewardPanel/RewardButtons/BaseScoreButton,
-	$Content/Root/RewardPanel/RewardButtons/TimeButton,
-	$Content/Root/RewardPanel/RewardButtons/NoMissButton,
+	$RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons/BaseScoreButton,
+	$RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons/TimeButton,
+	$RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons/NoMissButton,
 ]
 
 var remaining_time := ROUND_TIME
@@ -185,7 +186,7 @@ func _ready() -> void:
 	restart_button.pressed.connect(start_game)
 	for index in reward_buttons.size():
 		reward_buttons[index].pressed.connect(_select_reward.bind(index))
-	reward_panel.visible = false
+	reward_overlay.visible = false
 	start_game()
 
 func _process(delta: float) -> void:
@@ -211,7 +212,7 @@ func start_game() -> void:
 	selected_rewards.clear()
 	waiting_for_next_set = false
 	is_playing = true
-	reward_panel.visible = false
+	reward_overlay.visible = false
 	input_line_edit.editable = true
 	submit_button.disabled = false
 	feedback_label.text = "ローマ字で入力してください。"
@@ -359,7 +360,7 @@ func _finish_game() -> void:
 	_update_hud()
 
 func _show_reward_selection() -> void:
-	reward_panel.visible = true
+	reward_overlay.visible = true
 	reward_status_label.text = "セット%d終了。次の報酬を1つ選んでください。" % current_set
 	reward_history_label.text = "取得済み: %s" % (", ".join(selected_rewards) if not selected_rewards.is_empty() else "なし")
 	for button in reward_buttons:
@@ -372,7 +373,7 @@ func _select_reward(index: int) -> void:
 	var reward_names := ["基礎スコア加算", "制限時間＋5秒", "ノーミス時のスコア加算"]
 	var reward_name: String = reward_names[index]
 	selected_rewards.append(reward_name)
-	reward_panel.visible = false
+	reward_overlay.visible = false
 	waiting_for_next_set = true
 	reward_status_label.text = "選択済み: %s" % reward_name
 	feedback_label.text = "%sを獲得！ Enter / Spaceで次のセットを開始します。" % reward_name
