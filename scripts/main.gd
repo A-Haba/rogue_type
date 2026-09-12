@@ -6,13 +6,13 @@ const PROMPTS := [
 	{"kana": "いぬ", "romaji": "inu", "meaning": "犬"},
 	{"kana": "さくら", "romaji": "sakura", "meaning": "桜"},
 	{"kana": "すし", "romaji": "sushi", "meaning": "寿司"},
-	{"kana": "でんしゃ", "romaji": "densha", "meaning": "電車"},
+	{"kana": "でんしゃ", "romaji": "dennsha", "meaning": "電車"},
 	{"kana": "おちゃ", "romaji": "ocha", "meaning": "お茶"},
 	{"kana": "ひこうき", "romaji": "hikouki", "meaning": "飛行機", "aliases": ["hikoki"]},
 	{"kana": "きっぷ", "romaji": "kippu", "meaning": "切符"},
 	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校"},
-	{"kana": "きんぎょ", "romaji": "kingyo", "meaning": "金魚"},
-	{"kana": "しんかんせん", "romaji": "shinkansen", "meaning": "新幹線"},
+	{"kana": "きんぎょ", "romaji": "kinngyo", "meaning": "金魚"},
+	{"kana": "しんかんせん", "romaji": "shinnkannsenn", "meaning": "新幹線"},
 	{"kana": "とうきょう", "romaji": "toukyou", "meaning": "東京", "aliases": ["tokyo"]}
 ]
 
@@ -98,7 +98,7 @@ const MONOGRAPH_ROMAJI := {
 	"ろ": ["ro"],
 	"わ": ["wa"],
 	"を": ["wo", "o"],
-	"ん": ["n"],
+	"ん": ["nn"],
 	"が": ["ga"],
 	"ぎ": ["gi"],
 	"ぐ": ["gu"],
@@ -164,7 +164,7 @@ var is_playing := false
 func _ready() -> void:
 	randomize()
 	submit_button.focus_mode = Control.FOCUS_NONE
-	restart_button.focus_mode = Control.FOCUS_NONE
+	restart_button.focus_mode = Control.FOCUS_ALL
 	input_line_edit.text_changed.connect(_on_input_changed)
 	input_line_edit.text_submitted.connect(_on_input_submitted)
 	submit_button.pressed.connect(_submit_current_answer)
@@ -243,24 +243,19 @@ func _handle_input_change(normalized: String) -> void:
 		missed_count += 1
 		streak = 0
 		_set_input_text(last_valid_input, true)
-		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
 		_update_progress(last_valid_input)
+		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
 		_update_hud()
 		return
 
 	last_valid_input = normalized
 	_update_progress(normalized)
-	if _is_correct_answer(normalized):
-		_submit_current_answer()
 
 func _on_input_submitted(_new_text: String) -> void:
 	_submit_current_answer()
 	_ensure_input_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_playing:
-		return
-
 	if not event is InputEventKey:
 		return
 
@@ -268,6 +263,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo:
 		return
 	if key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
+		return
+
+	if not is_playing:
+		if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
+			start_game()
+			get_viewport().set_input_as_handled()
 		return
 
 	if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
@@ -307,8 +308,8 @@ func _submit_current_answer() -> void:
 	else:
 		missed_count += 1
 		streak = 0
-		feedback_label.text = "ミス！ 正解は %s です。" % expected
 		_update_progress(answer)
+		feedback_label.text = "ミス！ 正解は %s です。" % expected
 
 	_update_hud()
 	_ensure_input_focus()
@@ -321,7 +322,8 @@ func _finish_game() -> void:
 	remaining_time = 0.0
 	input_line_edit.editable = false
 	submit_button.disabled = true
-	feedback_label.text = "時間切れ！ スコア %d、正答 %d、ミス %d。もう一度遊ぶで再開できます。" % [score, solved_count, missed_count]
+	feedback_label.text = "時間切れ！ スコア %d、正答 %d、ミス %d。「もう一度遊ぶ」で再開できます。" % [score, solved_count, missed_count]
+	restart_button.grab_focus()
 	_update_hud()
 
 func _update_hud() -> void:
@@ -461,14 +463,16 @@ func _small_tsu_variants(suffixes: Array[String]) -> Array[String]:
 func _n_variants(suffixes: Array[String]) -> Array[String]:
 	var variants: Array[String] = []
 	for suffix in suffixes:
-		var prefixes := ["n", "nn"]
-		if not suffix.is_empty():
-			var first_character := suffix.substr(0, 1)
-			if _is_vowel(first_character) or first_character == "y" or first_character == "n":
-				prefixes = ["nn", "n'"]
+		if suffix.is_empty():
+			_append_unique(variants, "nn")
+			continue
 
-		for prefix in prefixes:
-			_append_unique(variants, prefix + suffix)
+		_append_unique(variants, "n" + suffix)
+		_append_unique(variants, "nn" + suffix)
+
+		var first_character := suffix.substr(0, 1)
+		if _is_vowel(first_character) or first_character == "y" or first_character == "n":
+			_append_unique(variants, "n'" + suffix)
 
 	return variants
 
@@ -488,7 +492,8 @@ func _merge_unique_variants(left: Array[String], right: Array[String]) -> Array[
 	return merged
 
 func _set_input_text(value: String, suppress_change: bool = false) -> void:
-	if suppress_change:
+	suppress_text_change = false
+	if suppress_change and input_line_edit.text != value:
 		suppress_text_change = true
 	input_line_edit.text = value
 	input_line_edit.caret_column = value.length()
