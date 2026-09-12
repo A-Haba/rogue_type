@@ -20,6 +20,7 @@ func _init() -> void:
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
 	main._finish_game()
 	main._select_reward(1)
+	_assert(main._reward_stack_count("制限時間＋5秒") == 2, "time reward should be selected twice")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 3, "second reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")

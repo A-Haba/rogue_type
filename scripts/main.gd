@@ -190,6 +190,13 @@ func _ready() -> void:
 	submit_button.pressed.connect(_submit_current_answer)
 	restart_button.pressed.connect(start_game)
 	for index in reward_buttons.size():
+		var reward_name := _reward_name_by_index(index)
+		if reward_name.is_empty():
+			reward_buttons[index].visible = false
+			reward_buttons[index].disabled = true
+			continue
+		reward_buttons[index].text = reward_name
+		reward_buttons[index].visible = true
 		reward_buttons[index].pressed.connect(_select_reward.bind(index))
 	reward_overlay.visible = false
 	start_game()
@@ -373,7 +380,9 @@ func _show_reward_selection() -> void:
 	reward_history_label.text = "取得済み: %s" % _reward_history_text()
 	for index in reward_buttons.size():
 		var reward_name := _reward_name_by_index(index)
-		reward_buttons[index].disabled = not _can_select_reward(reward_name)
+		var is_defined := not reward_name.is_empty()
+		reward_buttons[index].visible = is_defined
+		reward_buttons[index].disabled = not is_defined or not _can_select_reward(reward_name)
 	feedback_label.text = "報酬を選択してください。"
 
 func _select_reward(index: int) -> void:
