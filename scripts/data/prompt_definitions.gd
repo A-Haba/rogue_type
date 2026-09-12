@@ -2,8 +2,8 @@ class_name PromptDefinitions
 extends RefCounted
 
 const PROMPTS := [
-	{"kana": "ねこ", "romaji": "neko", "meaning": "猫", "category": "どうぶつ", "difficulty": 1},
-	{"kana": "いぬ", "romaji": "inu", "meaning": "犬", "category": "どうぶつ", "difficulty": 1},
+	{"kana": "ねこ", "romaji": "neko", "meaning": "猫", "category": "どうぶつ", "difficulty": 1, "prompt_type": "単語", "expected_clauses": 2},
+	{"kana": "いぬ", "romaji": "inu", "meaning": "犬", "category": "どうぶつ", "difficulty": 1, "prompt_type": "単語", "expected_clauses": 2},
 	{"kana": "さくら", "romaji": "sakura", "meaning": "桜", "category": "しぜん", "difficulty": 1},
 	{"kana": "すし", "romaji": "sushi", "meaning": "寿司", "category": "たべもの", "difficulty": 1},
 	{"kana": "でんしゃ", "romaji": "dennsha", "meaning": "電車", "category": "のりもの", "difficulty": 2},
@@ -12,9 +12,17 @@ const PROMPTS := [
 	{"kana": "きっぷ", "romaji": "kippu", "meaning": "切符", "category": "のりもの", "difficulty": 2},
 	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校", "category": "ばしょ", "difficulty": 2},
 	{"kana": "きんぎょ", "romaji": "kinngyo", "meaning": "金魚", "category": "どうぶつ", "difficulty": 2},
-	{"kana": "しんかんせん", "romaji": "shinnkannsenn", "meaning": "新幹線", "category": "のりもの", "difficulty": 3},
+	{"kana": "しんかんせん", "romaji": "shinnkannsenn", "meaning": "新幹線", "category": "のりもの", "difficulty": 3, "prompt_type": "複合語", "expected_clauses": 5},
 	{"kana": "とうきょう", "romaji": "toukyou", "meaning": "東京", "category": "ばしょ", "difficulty": 3, "aliases": ["tokyo"]}
 ]
+
+static func for_set(set_number: int) -> Array:
+	var result: Array = []
+	for prompt in PROMPTS:
+		# 後半ほど難しいお題を出し、最終セットでは全問を解禁する。
+		if int(prompt.get("difficulty", 1)) <= set_number + 1:
+			result.append(prompt)
+	return result if not result.is_empty() else PROMPTS.duplicate()
 
 const DIGRAPH_ROMAJI := {
 	"きゃ": ["kya"], "きゅ": ["kyu"], "きょ": ["kyo"],

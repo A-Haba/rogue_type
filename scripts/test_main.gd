@@ -27,6 +27,14 @@ func _init() -> void:
 	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
 	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
 	_assert(not main._can_select_reward("未定義報酬"), "undefined rewards should not be selectable")
+	var state := GameState.new()
+	_assert(state.stage_status == "playing", "new state should start in playing status")
+	_assert(PromptDefinitions.for_set(1).size() > 0, "set prompt pool should not be empty")
+	_assert(GameConfig.REWARD_DEFINITIONS[0].has("description"), "rewards should expose descriptions")
+	typing_game.state.target_score = 0
+	typing_game.state.is_playing = true
+	_assert(typing_game.clear_set(), "a zero-target set should clear")
+	_assert(typing_game.state.stage_status == "cleared", "cleared set should expose stage status")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")
