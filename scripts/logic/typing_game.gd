@@ -20,20 +20,21 @@ func tick(delta: float) -> bool:
 
 func submit_answer(answer: String, base_reward_stacks: int = 0) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
+	var expected := primary_answer()
 	if normalized.is_empty():
 		state.missed_count += 1
 		state.streak = 0
-		return {"correct": false, "empty": true, "expected": primary_answer()}
+		return {"correct": false, "empty": true, "expected": expected}
 	state.submitted_count += 1
 	if not rules.is_correct(normalized, current_answers):
 		state.missed_count += 1
 		state.streak = 0
-		return {"correct": false, "empty": false, "expected": primary_answer()}
+		return {"correct": false, "empty": false, "expected": expected}
 	state.solved_count += 1
 	state.score += GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE) + (10 * base_reward_stacks)
 	state.streak += 1
 	_next_prompt()
-	return {"correct": true, "empty": false, "expected": primary_answer()}
+	return {"correct": true, "empty": false, "expected": expected}
 
 func finish_set() -> void:
 	state.is_playing = false

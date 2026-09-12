@@ -23,6 +23,10 @@ func show_selection(current_set: int, selected_rewards: Array[String], can_selec
 	history_label.text = "取得済み: %s" % _reward_history_text(selected_rewards)
 	for index in buttons.size():
 		buttons[index].disabled = not can_select.call(_reward_name(index))
+	for button in buttons:
+		if not button.disabled:
+			button.grab_focus()
+			break
 
 func confirm_selection(reward_name: String) -> void:
 	overlay.visible = false

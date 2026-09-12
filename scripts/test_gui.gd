@@ -12,9 +12,13 @@ func _init() -> void:
 	main.current_prompt = {"kana": "し", "romaji": "shi"}
 	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
 	main.solved_count = 0
-	main._apply_manual_input("shi")
+	await _type_text(main, "shi")
 	_assert(main.solved_count == 1, "correct input should be submitted automatically")
 	_assert(main.input_line_edit.text.is_empty(), "input should clear after automatic submission")
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.missed_count == 0, "Enter immediately after auto submission should not miss the next prompt")
+	main._on_input_changed("x")
+	_assert(main.input_line_edit.text.is_empty(), "invalid input after a new prompt should not restore the previous answer")
 	main.start_game()
 	main.selected_rewards.append("ノーミス時のスコア加算")
 	main._finish_game()
@@ -31,8 +35,6 @@ func _init() -> void:
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 3, "second reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
-	var image: Image = main.get_viewport().get_texture().get_image()
-	image.save_png("/tmp/rogue_type_gui.png")
 	main.queue_free()
 	await process_frame
 	if failures.is_empty():
@@ -48,6 +50,13 @@ func _key_event(code: Key) -> InputEventKey:
 	event.keycode = code
 	event.pressed = true
 	return event
+
+func _type_text(main: Variant, text: String) -> void:
+	for character in text:
+		var event := _key_event(KEY_NONE)
+		event.unicode = character.unicode_at(0)
+		main._unhandled_input(event)
+		await process_frame
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:

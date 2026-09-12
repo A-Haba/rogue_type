@@ -5,7 +5,9 @@ const TOTAL_SETS := GameConfig.TOTAL_SETS
 
 var typing_game := TypingGame.new()
 var suppress_text_change := false
+var suppressed_text := ""
 var last_valid_input := ""
+var ignore_empty_submit := false
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
@@ -93,6 +95,7 @@ func start_game() -> void:
 	submit_button.disabled = false
 	feedback_label.text = "ローマ字で入力してください。"
 	last_valid_input = ""
+	ignore_empty_submit = false
 	input_line_edit.clear()
 	_update_prompt_view()
 	_update_hud()
@@ -113,13 +116,15 @@ func _update_prompt_view() -> void:
 func _on_input_changed(new_text: String) -> void:
 	if suppress_text_change:
 		suppress_text_change = false
-		return
+		if new_text == suppressed_text:
+			return
 	if not is_playing:
 		return
 	var normalized := new_text.to_lower()
+	if not normalized.is_empty():
+		ignore_empty_submit = false
 	if normalized != new_text:
-		_set_input_text(normalized, true)
-		_handle_input_change(normalized)
+		_set_input_text(normalized)
 		return
 	_handle_input_change(normalized)
 
@@ -158,10 +163,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
+		if get_viewport().gui_get_focus_owner() == input_line_edit:
+			return
 		_submit_current_answer()
 		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == KEY_BACKSPACE:
+		if get_viewport().gui_get_focus_owner() == input_line_edit:
+			return
 		_apply_manual_input(input_line_edit.text.substr(0, max(input_line_edit.text.length() - 1, 0)))
 		get_viewport().set_input_as_handled()
 		return
@@ -179,9 +188,14 @@ func _submit_current_answer() -> void:
 	var expected := typing_game.primary_answer()
 	var result := typing_game.submit_answer(input_line_edit.text, typing_game.state.reward_stack_count(GameConfig.BASE_SCORE_REWARD))
 	if result["empty"]:
+		if ignore_empty_submit:
+			ignore_empty_submit = false
+			return
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
 	elif result["correct"]:
 		feedback_label.text = "正解！ 次のお題へ。"
+		last_valid_input = ""
+		ignore_empty_submit = true
 		_set_input_text("", true)
 		_update_prompt_view()
 	else:
@@ -195,6 +209,7 @@ func _finish_game() -> void:
 		return
 	typing_game.finish_set()
 	input_line_edit.editable = false
+	input_line_edit.release_focus()
 	submit_button.disabled = true
 	if current_set < TOTAL_SETS:
 		reward_layer.show_selection(current_set, selected_rewards, Callable(self, "_can_select_reward"))
@@ -292,6 +307,7 @@ func _set_input_text(value: String, suppress_change: bool = false) -> void:
 	suppress_text_change = false
 	if suppress_change and input_line_edit.text != value:
 		suppress_text_change = true
+		suppressed_text = value
 	input_line_edit.text = value
 	input_line_edit.caret_column = value.length()
 	_ensure_input_focus()
