@@ -36,7 +36,15 @@ jobs:
       - name: Install virtual display
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends xvfb
+          apt-get install -y --no-install-recommends \
+            libfontconfig1 \
+            libxcursor1 \
+            libxi6 \
+            libxinerama1 \
+            libxkbcommon0 \
+            libwayland-client0 \
+            libwayland-cursor0 \
+            xvfb
       - name: Run GUI smoke test
         run: xvfb-run -a godot --path . --script res://scripts/test_gui.gd
       - name: Upload GUI screenshot and logs
