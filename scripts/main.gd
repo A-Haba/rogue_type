@@ -380,6 +380,7 @@ func _finish_game() -> void:
 	if submissions_in_set > 0 and missed_in_set == 0:
 		score += 50 * _reward_stack_count("ノーミス時のスコア加算")
 	if current_set < TOTAL_SETS:
+		input_line_edit.release_focus()
 		_show_reward_selection()
 	else:
 		feedback_label.text = "全4セット終了！ スコア %d、正答 %d、ミス %d。もう一度遊ぶで再開できます。" % [score, solved_count, missed_count]
