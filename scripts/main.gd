@@ -308,8 +308,8 @@ func _submit_current_answer() -> void:
 	else:
 		missed_count += 1
 		streak = 0
-		feedback_label.text = "ミス！ 正解は %s です。" % expected
 		_update_progress(answer)
+		feedback_label.text = "ミス！ 正解は %s です。" % expected
 
 	_update_hud()
 	_ensure_input_focus()
