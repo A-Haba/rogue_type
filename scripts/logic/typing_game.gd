@@ -6,11 +6,24 @@ var rules := RomajiRules.new()
 var current_index := -1
 var current_prompt: Dictionary = {}
 var current_answers: Array[String] = []
+var all_sets_cleared := true
 
 func start() -> void:
 	randomize()
+	all_sets_cleared = true
 	state.reset()
 	_next_prompt()
+
+func is_boss_set() -> bool:
+	return GameConfig.BOSS_SETS.has(state.current_set)
+
+func set_score() -> int:
+	return state.score - state.set_start_score
+
+func clear_set() -> bool:
+	state.last_set_cleared = set_score() >= state.target_score
+	all_sets_cleared = all_sets_cleared and state.last_set_cleared
+	return state.last_set_cleared
 
 func tick(delta: float) -> bool:
 	if not state.is_playing:
@@ -18,7 +31,7 @@ func tick(delta: float) -> bool:
 	state.remaining_time = max(state.remaining_time - delta, 0.0)
 	return state.remaining_time <= 0.0
 
-func submit_answer(answer: String, base_reward_stacks: int = 0) -> Dictionary:
+func submit_answer(answer: String, base_reward_stacks: int = 0, combo_reward_stacks: int = 0) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
 	var expected := primary_answer()
 	if normalized.is_empty():
@@ -31,7 +44,7 @@ func submit_answer(answer: String, base_reward_stacks: int = 0) -> Dictionary:
 		state.streak = 0
 		return {"correct": false, "empty": false, "expected": expected}
 	state.solved_count += 1
-	state.score += GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE) + (10 * base_reward_stacks)
+	state.score += GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE * (1 + combo_reward_stacks)) + (10 * base_reward_stacks)
 	state.streak += 1
 	_next_prompt()
 	return {"correct": true, "empty": false, "expected": expected}
@@ -47,6 +60,8 @@ func finish_set() -> void:
 func start_next_set() -> void:
 	state.waiting_for_next_set = false
 	state.current_set += 1
+	state.set_start_score = state.score
+	state.target_score = GameConfig.TARGET_SCORE_PER_SET + (100 * maxi(state.current_set - 1, 0))
 	state.set_missed_count = state.missed_count
 	state.set_submitted_count = state.submitted_count
 	state.remaining_time = GameConfig.ROUND_TIME + (5.0 * state.reward_stack_count(GameConfig.TIME_REWARD))

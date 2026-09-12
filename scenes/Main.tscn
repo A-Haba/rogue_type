@@ -90,6 +90,10 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "お題"
 
+[node name="CategoryLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+text = "目標スコア: 500  セット獲得: 0"
+
 [node name="KanaLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.431373, 0.909804, 0.717647, 1)
@@ -204,3 +208,8 @@ text = "制限時間＋5秒"
 layout_mode = 2
 size_flags_horizontal = 3
 text = "ノーミス時のスコア加算"
+
+[node name="ComboButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "連続正解ボーナス"
