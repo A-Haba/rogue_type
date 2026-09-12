@@ -164,7 +164,7 @@ var is_playing := false
 func _ready() -> void:
 	randomize()
 	submit_button.focus_mode = Control.FOCUS_NONE
-	restart_button.focus_mode = Control.FOCUS_NONE
+	restart_button.focus_mode = Control.FOCUS_ALL
 	input_line_edit.text_changed.connect(_on_input_changed)
 	input_line_edit.text_submitted.connect(_on_input_submitted)
 	submit_button.pressed.connect(_submit_current_answer)
@@ -243,24 +243,19 @@ func _handle_input_change(normalized: String) -> void:
 		missed_count += 1
 		streak = 0
 		_set_input_text(last_valid_input, true)
-		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
 		_update_progress(last_valid_input)
+		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
 		_update_hud()
 		return
 
 	last_valid_input = normalized
 	_update_progress(normalized)
-	if _is_correct_answer(normalized):
-		_submit_current_answer()
 
 func _on_input_submitted(_new_text: String) -> void:
 	_submit_current_answer()
 	_ensure_input_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_playing:
-		return
-
 	if not event is InputEventKey:
 		return
 
@@ -268,6 +263,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo:
 		return
 	if key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
+		return
+
+	if not is_playing:
+		if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
+			start_game()
+			get_viewport().set_input_as_handled()
 		return
 
 	if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
@@ -321,7 +322,7 @@ func _finish_game() -> void:
 	remaining_time = 0.0
 	input_line_edit.editable = false
 	submit_button.disabled = true
-	feedback_label.text = "時間切れ！ スコア %d、正答 %d、ミス %d。もう一度遊ぶで再開できます。" % [score, solved_count, missed_count]
+	feedback_label.text = "時間切れ！ スコア %d、正答 %d、ミス %d。「もう一度遊ぶ」で再開できます。" % [score, solved_count, missed_count]
 	_update_hud()
 
 func _update_hud() -> void:
@@ -481,7 +482,8 @@ func _merge_unique_variants(left: Array[String], right: Array[String]) -> Array[
 	return merged
 
 func _set_input_text(value: String, suppress_change: bool = false) -> void:
-	if suppress_change:
+	suppress_text_change = false
+	if suppress_change and input_line_edit.text != value:
 		suppress_text_change = true
 	input_line_edit.text = value
 	input_line_edit.caret_column = value.length()
