@@ -9,7 +9,9 @@ func _init() -> void:
 	await process_frame
 	_assert(main.is_playing, "game should start in GUI mode")
 	_assert(main.current_set == 1, "game should start at set 1")
+	main.selected_rewards.append("ノーミス時のスコア加算")
 	main._finish_game()
+	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
 	main._select_reward(1)
 	_assert(main.waiting_for_next_set, "reward selection should wait for input")
