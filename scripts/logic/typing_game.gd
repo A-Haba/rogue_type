@@ -8,10 +8,12 @@ var current_prompt: Dictionary = {}
 var current_answers: Array[String] = []
 var all_sets_cleared := true
 var prompt_pool: Array = []
+var set_results: Dictionary = {}
 
 func start() -> void:
 	randomize()
 	all_sets_cleared = true
+	set_results.clear()
 	state.reset()
 	prompt_pool = PromptDefinitions.for_set(state.current_set)
 	_next_prompt()
@@ -25,9 +27,14 @@ func set_score() -> int:
 func clear_set() -> bool:
 	state.last_set_cleared = set_score() >= state.target_score
 	state.stage_status = "cleared" if state.last_set_cleared else "failed"
-	if state.last_set_cleared:
+	var previously_cleared := bool(set_results.get(state.current_set, false))
+	set_results[state.current_set] = state.last_set_cleared
+	all_sets_cleared = true
+	for result in set_results.values():
+		all_sets_cleared = all_sets_cleared and bool(result)
+	if state.last_set_cleared and not previously_cleared:
 		state.stage_clears += 1
-	all_sets_cleared = all_sets_cleared and state.last_set_cleared
+	state.retry_available = not state.last_set_cleared
 	return state.last_set_cleared
 
 func tick(delta: float) -> bool:
@@ -61,7 +68,6 @@ func finish_set() -> void:
 	var missed_in_set := state.missed_count - state.set_missed_count
 	if submissions_in_set > 0 and missed_in_set == 0:
 		state.score += 50 * state.reward_stack_count(GameConfig.NO_MISS_REWARD)
-	state.retry_available = not state.last_set_cleared
 
 func start_next_set() -> void:
 	state.waiting_for_next_set = false

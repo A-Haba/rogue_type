@@ -31,7 +31,7 @@ func _init() -> void:
 	_assert(state.stage_status == "playing", "new state should start in playing status")
 	_assert(PromptDefinitions.for_set(1).size() > 0, "set prompt pool should not be empty")
 	_assert(PromptDefinitions.for_set(1).all(func(prompt): return prompt["difficulty"] == 1), "set 1 should only expose easy prompts")
-	_assert(PromptDefinitions.for_set(3).size() == 30, "set 3 should expose all prompt data")
+	_assert(PromptDefinitions.for_set(4).size() == 30, "final set should expose all prompt data")
 	_assert(GameConfig.REWARD_DEFINITIONS[0].has("description"), "rewards should expose descriptions")
 	typing_game.state.target_score = 0
 	typing_game.state.is_playing = true
@@ -39,9 +39,14 @@ func _init() -> void:
 	_assert(typing_game.state.stage_status == "cleared", "cleared set should expose stage status")
 	typing_game.state.target_score = 500
 	typing_game.state.is_playing = true
-	typing_game.clear_set()
 	typing_game.finish_set()
+	typing_game.clear_set()
 	_assert(typing_game.state.retry_available, "failed set should allow retry")
+	typing_game.retry_stage()
+	typing_game.state.target_score = 0
+	typing_game.finish_set()
+	typing_game.clear_set()
+	_assert(typing_game.all_sets_cleared, "successful retry should restore the overall clear state")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")

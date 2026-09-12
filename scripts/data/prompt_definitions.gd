@@ -7,7 +7,7 @@ static func for_set(set_number: int) -> Array:
 	var result: Array = []
 	for prompt in PROMPTS:
 		# 後半ほど難しいお題を出し、最終セットでは全問を解禁する。
-		var difficulty_limit := mini(set_number, 3)
+		var difficulty_limit := mini(maxi(set_number - 1, 1), 3)
 		if int(prompt.get("difficulty", 1)) <= difficulty_limit:
 			result.append(prompt)
 	return result if not result.is_empty() else PROMPTS.duplicate()

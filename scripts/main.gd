@@ -144,6 +144,7 @@ func _handle_input_change(normalized: String) -> void:
 		_set_input_text(last_valid_input, true)
 		_update_progress(last_valid_input)
 		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
+		_play_feedback(false)
 		_update_hud()
 		return
 	last_valid_input = normalized
@@ -205,6 +206,7 @@ func _submit_current_answer() -> void:
 			ignore_empty_submit = false
 			return
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
+		_play_feedback(false)
 	elif result["correct"]:
 		feedback_label.text = "正解！ 次のお題へ。"
 		_play_feedback(true)
@@ -222,8 +224,8 @@ func _submit_current_answer() -> void:
 func _finish_game() -> void:
 	if not is_playing:
 		return
-	typing_game.clear_set()
 	typing_game.finish_set()
+	typing_game.clear_set()
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
