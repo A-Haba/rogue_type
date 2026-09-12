@@ -46,7 +46,9 @@ jobs:
             libwayland-cursor0 \
             xvfb
       - name: Run GUI smoke test
-        run: xvfb-run -a godot --path . --script res://scripts/test_gui.gd
+        run: |
+          godot --headless --path . --editor --quit
+          xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://scripts/test_gui.gd
       - name: Upload GUI screenshot and logs
         if: always()
         uses: actions/upload-artifact@v4
