@@ -16,6 +16,9 @@ func _init() -> void:
 	_assert(main._accepted_answers_for_prompt({"kana": "し", "romaji": "shi"}).has("si"), "kana variants should be generated")
 	_assert(main.ROUND_TIME == 30.0, "each set should last 30 seconds")
 	_assert(main.TOTAL_SETS == 4, "the game should have four sets")
+	main.selected_rewards = ["基礎スコア加算", "基礎スコア加算", "ノーミス時のスコア加算"]
+	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
+	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")
