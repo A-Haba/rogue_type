@@ -207,14 +207,14 @@ func _submit_current_answer() -> void:
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
 	elif result["correct"]:
 		feedback_label.text = "正解！ 次のお題へ。"
-	_play_feedback(true)
+		_play_feedback(true)
 		last_valid_input = ""
 		ignore_empty_submit = true
 		_set_input_text("", true)
 		_update_prompt_view()
 	else:
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
-	_play_feedback(false)
+		_play_feedback(false)
 	_update_progress(input_line_edit.text if not result["correct"] else "")
 	_update_hud()
 	_ensure_input_focus()
@@ -222,8 +222,8 @@ func _submit_current_answer() -> void:
 func _finish_game() -> void:
 	if not is_playing:
 		return
-	typing_game.finish_set()
 	typing_game.clear_set()
+	typing_game.finish_set()
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true

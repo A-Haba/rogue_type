@@ -1,8 +1,10 @@
 extends SceneTree
 
 var failures: Array[String] = []
+var timed_out := false
 
 func _init() -> void:
+	create_timer(30.0).timeout.connect(_on_timeout)
 	var main: Variant = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -37,6 +39,7 @@ func _init() -> void:
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
 	main.queue_free()
 	await process_frame
+	timed_out = true
 	if failures.is_empty():
 		print("GUI smoke test passed.")
 		quit(0)
@@ -44,6 +47,11 @@ func _init() -> void:
 		for failure in failures:
 			push_error(failure)
 		quit(1)
+
+func _on_timeout() -> void:
+	if not timed_out:
+		push_error("GUI smoke test timed out.")
+		quit(2)
 
 func _key_event(code: Key) -> InputEventKey:
 	var event: InputEventKey = InputEventKey.new()

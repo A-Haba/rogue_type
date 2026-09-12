@@ -48,7 +48,7 @@ jobs:
       - name: Run GUI smoke test
         run: |
           godot --headless --path . --editor --quit
-          xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://scripts/test_gui.gd
+          timeout --signal=TERM --kill-after=5s 35s xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://scripts/test_gui.gd
       - name: Upload GUI screenshot and logs
         if: always()
         uses: actions/upload-artifact@v4
