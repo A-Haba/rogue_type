@@ -18,3 +18,23 @@ Godot 4 で動かす、日本語タイピングゲームのプロトタイプで
 2. `scenes/Main.tscn` を実行、またはそのままプロジェクトを再生する
 
 メインシーンは `/home/runner/work/rogue_type/rogue_type/scenes/Main.tscn` です。
+
+## 自動テスト
+
+Godot 4.4.1のヘッドレスコンテナを使い、Push / Pull Requestごとにシーン読み込みとロジックテストを実行します。
+
+ローカルにGodotをインストールしている場合は、リポジトリのルートで次を実行できます。
+
+```sh
+godot --headless --path . --editor --quit
+godot --headless --path . --script res://scripts/test_main.gd
+```
+
+## 手動確認チェックリスト
+
+- [ ] セット終了後に報酬パネルが表示される
+- [ ] 3種類の報酬をクリックすると、取得済み報酬に表示される
+- [ ] 報酬選択後、Enter / Spaceを押すまで次セットが始まらない
+- [ ] 制限時間＋5秒が次セットに反映される
+- [ ] ノーミス時のスコア加算がミスのないセットだけに反映される
+- [ ] 4セット終了後に最終スコアが表示される

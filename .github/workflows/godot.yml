@@ -1,0 +1,26 @@
+name: Godot
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate project and run tests
+        run: |
+          godot --headless --path . --editor --quit
+          godot --headless --path . --script res://scripts/test_main.gd
+      - name: Upload Godot logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-logs
+          path: |
+            .godot/
+            /root/.local/share/godot/app_userdata/
+          if-no-files-found: ignore
