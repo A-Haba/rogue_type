@@ -27,6 +27,16 @@ func _init() -> void:
 	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
 	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
 	_assert(not main._can_select_reward("未定義報酬"), "undefined rewards should not be selectable")
+	_assert(GameConfig.REWARD_DEFINITIONS[0].has("effect"), "rewards should be data-driven")
+	var reward_state := GameState.new()
+	_assert(not reward_state.can_select_reward(GameConfig.BOSS_REWARD, 1, GameConfig.BOSS_SETS), "boss rewards require a boss set")
+	_assert(reward_state.can_select_reward(GameConfig.BOSS_REWARD, 2, GameConfig.BOSS_SETS), "boss rewards should be available on boss sets")
+	typing_game.state.selected_rewards = [GameConfig.SCORE_MULTIPLIER_REWARD]
+	typing_game.current_prompt = {"kana": "し", "romaji": "shi"}
+	typing_game.current_answers = ["shi"]
+	var score_before := typing_game.state.score
+	typing_game.submit_answer("shi")
+	_assert(typing_game.state.score - score_before >= 125, "score multiplier should affect correct answers")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")

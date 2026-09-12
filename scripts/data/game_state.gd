@@ -55,9 +55,11 @@ static func reward_history_text(rewards: Array[String]) -> String:
 		history_parts.append("%s×%d" % [reward_name, count] if count > 1 else reward_name)
 	return ", ".join(history_parts)
 
-func can_select_reward(reward_name: String) -> bool:
+func can_select_reward(reward_name: String, current_set: int = 1, boss_sets: Array = []) -> bool:
 	for reward in GameConfig.REWARD_DEFINITIONS:
 		if String(reward.get("name", "")) == reward_name:
+			if String(reward.get("condition", "")) == "boss_only" and not boss_sets.has(current_set):
+				return false
 			var max_stacks := int(reward.get("max_stacks", -1))
 			return max_stacks < 0 or reward_stack_count(reward_name) < max_stacks
 	return false
