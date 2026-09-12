@@ -27,6 +27,7 @@ func _init() -> void:
 	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
 	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
 	_assert(not main._can_select_reward("未定義報酬"), "undefined rewards should not be selectable")
+	_assert(typing_game.state.streak == 1, "correct submission should advance streak exactly once")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")
