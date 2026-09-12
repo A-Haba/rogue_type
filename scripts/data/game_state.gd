@@ -31,6 +31,22 @@ func reset() -> void:
 func reward_stack_count(reward_name: String) -> int:
 	return selected_rewards.count(reward_name)
 
+static func reward_history_text(rewards: Array[String]) -> String:
+	if rewards.is_empty():
+		return "なし"
+	var reward_order: Array[String] = []
+	var reward_counts := {}
+	for reward_name in rewards:
+		if not reward_counts.has(reward_name):
+			reward_order.append(reward_name)
+			reward_counts[reward_name] = 0
+		reward_counts[reward_name] = int(reward_counts[reward_name]) + 1
+	var history_parts: Array[String] = []
+	for reward_name in reward_order:
+		var count: int = int(reward_counts[reward_name])
+		history_parts.append("%s×%d" % [reward_name, count] if count > 1 else reward_name)
+	return ", ".join(history_parts)
+
 func can_select_reward(reward_name: String) -> bool:
 	for reward in GameConfig.REWARD_DEFINITIONS:
 		if String(reward.get("name", "")) == reward_name:

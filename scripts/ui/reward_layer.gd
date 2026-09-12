@@ -46,17 +46,4 @@ func _reward_name(index: int) -> String:
 	return String(GameConfig.REWARD_DEFINITIONS[index].get("name", ""))
 
 func _reward_history_text(selected_rewards: Array[String]) -> String:
-	if selected_rewards.is_empty():
-		return "なし"
-	var reward_order: Array[String] = []
-	var reward_counts := {}
-	for reward_name in selected_rewards:
-		if not reward_counts.has(reward_name):
-			reward_order.append(reward_name)
-			reward_counts[reward_name] = 0
-		reward_counts[reward_name] = int(reward_counts[reward_name]) + 1
-	var history_parts: Array[String] = []
-	for reward_name in reward_order:
-		var count: int = int(reward_counts[reward_name])
-		history_parts.append("%s×%d" % [reward_name, count] if count > 1 else reward_name)
-	return ", ".join(history_parts)
+	return GameState.reward_history_text(selected_rewards)
