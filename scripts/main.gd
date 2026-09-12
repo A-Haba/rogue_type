@@ -6,13 +6,13 @@ const PROMPTS := [
 	{"kana": "いぬ", "romaji": "inu", "meaning": "犬"},
 	{"kana": "さくら", "romaji": "sakura", "meaning": "桜"},
 	{"kana": "すし", "romaji": "sushi", "meaning": "寿司"},
-	{"kana": "でんしゃ", "romaji": "densha", "meaning": "電車"},
+	{"kana": "でんしゃ", "romaji": "dennsha", "meaning": "電車"},
 	{"kana": "おちゃ", "romaji": "ocha", "meaning": "お茶"},
 	{"kana": "ひこうき", "romaji": "hikouki", "meaning": "飛行機", "aliases": ["hikoki"]},
 	{"kana": "きっぷ", "romaji": "kippu", "meaning": "切符"},
 	{"kana": "がっこう", "romaji": "gakkou", "meaning": "学校"},
-	{"kana": "きんぎょ", "romaji": "kingyo", "meaning": "金魚"},
-	{"kana": "しんかんせん", "romaji": "shinkansen", "meaning": "新幹線"},
+	{"kana": "きんぎょ", "romaji": "kinngyo", "meaning": "金魚"},
+	{"kana": "しんかんせん", "romaji": "shinnkannsen", "meaning": "新幹線"},
 	{"kana": "とうきょう", "romaji": "toukyou", "meaning": "東京", "aliases": ["tokyo"]}
 ]
 
@@ -98,7 +98,7 @@ const MONOGRAPH_ROMAJI := {
 	"ろ": ["ro"],
 	"わ": ["wa"],
 	"を": ["wo", "o"],
-	"ん": ["n"],
+	"ん": ["nn"],
 	"が": ["ga"],
 	"ぎ": ["gi"],
 	"ぐ": ["gu"],
@@ -461,14 +461,7 @@ func _small_tsu_variants(suffixes: Array[String]) -> Array[String]:
 func _n_variants(suffixes: Array[String]) -> Array[String]:
 	var variants: Array[String] = []
 	for suffix in suffixes:
-		var prefixes := ["n", "nn"]
-		if not suffix.is_empty():
-			var first_character := suffix.substr(0, 1)
-			if _is_vowel(first_character) or first_character == "y" or first_character == "n":
-				prefixes = ["nn", "n'"]
-
-		for prefix in prefixes:
-			_append_unique(variants, prefix + suffix)
+		_append_unique(variants, "nn" + suffix)
 
 	return variants
 
