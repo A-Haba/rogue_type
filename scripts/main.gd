@@ -338,9 +338,17 @@ func _submit_current_answer() -> void:
 	if not is_playing or current_prompt.is_empty():
 		return
 
-	submitted_count += 1
 	var answer := input_line_edit.text.strip_edges().to_lower()
 	var expected := _primary_answer()
+	if answer.is_empty():
+		missed_count += 1
+		streak = 0
+		feedback_label.text = "ミス！ 正解は %s です。" % expected
+		_update_progress(answer)
+		_update_hud()
+		_ensure_input_focus()
+		return
+	submitted_count += 1
 
 	if _is_correct_answer(answer):
 		solved_count += 1
