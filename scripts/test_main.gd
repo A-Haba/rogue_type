@@ -27,6 +27,21 @@ func _init() -> void:
 	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
 	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
 	_assert(not main._can_select_reward("未定義報酬"), "undefined rewards should not be selectable")
+	var progression := TypingGame.new()
+	progression.start()
+	_assert(progression.state.target_score == 500, "first stage target should be data-driven")
+	progression.state.remaining_time = 0.0
+	_assert(progression.resolve_timeout() == "failed", "timeout below target should fail")
+	progression.start()
+	progression.state.score = progression.state.target_score
+	progression.state.remaining_time = 0.0
+	_assert(progression.resolve_timeout() == "clear", "timeout at target should clear")
+	progression.start()
+	progression.state.remaining_time = 0.0
+	progression.resolve_timeout()
+	progression.start_next_set()
+	_assert(progression.is_boss_set(), "second stage should be a boss stage")
+	_assert(progression.state.target_score == GameConfig.BOSS_TARGET_SCORE, "boss target should be separate")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")

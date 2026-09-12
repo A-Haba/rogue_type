@@ -220,8 +220,7 @@ func _submit_current_answer() -> void:
 func _finish_game() -> void:
 	if not is_playing:
 		return
-	typing_game.finish_set()
-	typing_game.clear_set()
+	typing_game.resolve_timeout()
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
@@ -229,7 +228,7 @@ func _finish_game() -> void:
 		reward_layer.show_selection(current_set, selected_rewards, Callable(self, "_can_select_reward"))
 		feedback_label.text = "報酬を選択してください。"
 	else:
-		game_result = "clear" if typing_game.all_sets_cleared else "failed"
+		game_result = typing_game.state.game_result if not typing_game.all_sets_cleared else "clear"
 		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
 
