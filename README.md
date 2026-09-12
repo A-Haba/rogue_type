@@ -17,7 +17,7 @@ Godot 4 で動かす、日本語タイピングゲームのプロトタイプで
 1. Godot 4.7 でこのリポジトリを開く
 2. `scenes/Main.tscn` を実行、またはそのままプロジェクトを再生する
 
-メインシーンは `/home/runner/work/rogue_type/rogue_type/scenes/Main.tscn` です。
+メインシーンは `res://scenes/Main.tscn` です。
 
 ## 自動テスト
 
