@@ -13,11 +13,14 @@ var current_set := 1
 var selected_rewards: Array[String] = []
 var is_playing := false
 var waiting_for_next_set := false
-var target_score := int(GameConfig.stage_definition(1)["target"])
+var target_score := GameConfig.TARGET_SCORE_PER_SET
 var set_start_score := 0
 var last_set_cleared := false
 var game_result := ""
-var progress_state := "playing"
+var stage_status := "playing"
+var stage_clears := 0
+var last_reward := ""
+var retry_available := false
 
 func reset() -> void:
 	remaining_time = GameConfig.ROUND_TIME
@@ -32,11 +35,14 @@ func reset() -> void:
 	selected_rewards.clear()
 	is_playing = true
 	waiting_for_next_set = false
-	target_score = int(GameConfig.stage_definition(1)["target"])
+	target_score = GameConfig.TARGET_SCORE_PER_SET
 	set_start_score = 0
 	last_set_cleared = false
 	game_result = ""
-	progress_state = "playing"
+	stage_status = "playing"
+	stage_clears = 0
+	last_reward = ""
+	retry_available = false
 
 func reward_stack_count(reward_name: String) -> int:
 	return selected_rewards.count(reward_name)
