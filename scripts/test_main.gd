@@ -27,6 +27,31 @@ func _init() -> void:
 	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
 	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
 	_assert(not main._can_select_reward("未定義報酬"), "undefined rewards should not be selectable")
+	var state := GameState.new()
+	_assert(state.stage_status == "playing", "new state should start in playing status")
+	_assert(PromptDefinitions.for_set(1).size() > 0, "set prompt pool should not be empty")
+	_assert(PromptDefinitions.for_set(1).all(func(prompt): return prompt["difficulty"] == 1), "set 1 should only expose easy prompts")
+	_assert(PromptDefinitions.for_set(4).size() == 30, "final set should expose all prompt data")
+	_assert(GameConfig.REWARD_DEFINITIONS[0].has("description"), "rewards should expose descriptions")
+	typing_game.state.target_score = 0
+	typing_game.state.is_playing = true
+	_assert(typing_game.clear_set(), "a zero-target set should clear")
+	_assert(typing_game.state.stage_status == "cleared", "cleared set should expose stage status")
+	typing_game.state.target_score = 500
+	typing_game.state.is_playing = true
+	typing_game.finish_set()
+	typing_game.clear_set()
+	_assert(typing_game.state.retry_available, "failed set should allow retry")
+	typing_game.retry_stage()
+	_assert(not typing_game.state.retry_available, "retry should be consumed when retrying")
+	typing_game.state.target_score = 0
+	typing_game.finish_set()
+	typing_game.clear_set()
+	_assert(typing_game.all_sets_cleared, "successful retry should restore the overall clear state")
+	typing_game.state.retry_available = true
+	typing_game.start_next_set()
+	_assert(not typing_game.state.retry_available, "starting the next set should clear retry availability")
+	_assert(not main._can_select_reward(GameConfig.COMBO_REWARD), "boss-only rewards should be unavailable outside boss sets")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")

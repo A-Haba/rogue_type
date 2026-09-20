@@ -20,10 +20,14 @@ func _ready() -> void:
 
 func show_selection(current_set: int, selected_rewards: Array[String], can_select: Callable) -> void:
 	overlay.visible = true
-	status_label.text = "セット%d終了。次の報酬を1つ選んでください。" % current_set
+	status_label.text = "セット%d終了！ 次の報酬を1つ選んでください。" % current_set
 	history_label.text = "取得済み: %s" % _reward_history_text(selected_rewards)
 	for index in buttons.size():
 		buttons[index].disabled = not can_select.call(_reward_name(index))
+		var definition: Dictionary = GameConfig.REWARD_DEFINITIONS[index]
+		buttons[index].tooltip_text = String(definition.get("description", ""))
+		buttons[index].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		buttons[index].text = "%s\n%s" % [_reward_name(index), definition.get("description", "")]
 	for button in buttons:
 		if not button.disabled:
 			button.grab_focus()

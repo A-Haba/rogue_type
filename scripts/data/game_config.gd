@@ -12,8 +12,8 @@ const TIME_REWARD := "制限時間＋5秒"
 const NO_MISS_REWARD := "ノーミス時のスコア加算"
 const COMBO_REWARD := "連続正解ボーナス"
 const REWARD_DEFINITIONS := [
-	{"name": BASE_SCORE_REWARD, "max_stacks": -1},
-	{"name": TIME_REWARD, "max_stacks": -1},
-	{"name": NO_MISS_REWARD, "max_stacks": -1},
-	{"name": COMBO_REWARD, "max_stacks": 3},
+	{"name": BASE_SCORE_REWARD, "max_stacks": -1, "description": "正解1問の基礎点が+10", "effect": "base_score", "boss_only": false},
+	{"name": TIME_REWARD, "max_stacks": -1, "description": "次セットの制限時間が+5秒", "effect": "time", "boss_only": false},
+	{"name": NO_MISS_REWARD, "max_stacks": -1, "description": "ノーミス達成で+50点", "effect": "no_miss", "boss_only": false},
+	{"name": COMBO_REWARD, "max_stacks": 3, "description": "連続正解ボーナスの倍率+1", "effect": "combo", "boss_only": true},
 ]
