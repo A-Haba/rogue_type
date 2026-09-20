@@ -71,6 +71,7 @@ func finish_set() -> void:
 
 func start_next_set() -> void:
 	state.waiting_for_next_set = false
+	state.retry_available = false
 	state.current_set += 1
 	state.set_start_score = state.score
 	state.target_score = GameConfig.TARGET_SCORE_PER_SET + (100 * maxi(state.current_set - 1, 0))

@@ -43,10 +43,15 @@ func _init() -> void:
 	typing_game.clear_set()
 	_assert(typing_game.state.retry_available, "failed set should allow retry")
 	typing_game.retry_stage()
+	_assert(not typing_game.state.retry_available, "retry should be consumed when retrying")
 	typing_game.state.target_score = 0
 	typing_game.finish_set()
 	typing_game.clear_set()
 	_assert(typing_game.all_sets_cleared, "successful retry should restore the overall clear state")
+	typing_game.state.retry_available = true
+	typing_game.start_next_set()
+	_assert(not typing_game.state.retry_available, "starting the next set should clear retry availability")
+	_assert(not main._can_select_reward(GameConfig.COMBO_REWARD), "boss-only rewards should be unavailable outside boss sets")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")

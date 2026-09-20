@@ -26,6 +26,7 @@ func show_selection(current_set: int, selected_rewards: Array[String], can_selec
 		buttons[index].disabled = not can_select.call(_reward_name(index))
 		var definition: Dictionary = GameConfig.REWARD_DEFINITIONS[index]
 		buttons[index].tooltip_text = String(definition.get("description", ""))
+		buttons[index].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		buttons[index].text = "%s\n%s" % [_reward_name(index), definition.get("description", "")]
 	for button in buttons:
 		if not button.disabled:

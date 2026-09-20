@@ -22,6 +22,13 @@ func _init() -> void:
 	main._on_input_changed("x")
 	_assert(main.input_line_edit.text.is_empty(), "invalid input after a new prompt should not restore the previous answer")
 	main.start_game()
+	main.typing_game.state.target_score = 500
+	main._finish_game()
+	_assert(main.typing_game.state.retry_available, "failed set should expose retry state")
+	_assert(main.restart_button.text == "このステージを再挑戦", "failed set should offer stage retry")
+	main._restart_or_retry()
+	_assert(main.is_playing, "retry action should restart the current set")
+	main.typing_game.state.target_score = 0
 	main.selected_rewards.append("ノーミス時のスコア加算")
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
@@ -31,6 +38,7 @@ func _init() -> void:
 	_assert(not main.is_playing, "next set should not start before input")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
+	main.typing_game.state.target_score = 0
 	main._finish_game()
 	main._select_reward(1)
 	_assert(main._reward_stack_count("制限時間＋5秒") == 2, "time reward should be selected twice")

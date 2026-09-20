@@ -82,7 +82,7 @@ func _ready() -> void:
 	input_line_edit.text_changed.connect(_on_input_changed)
 	input_line_edit.text_submitted.connect(_on_input_submitted)
 	submit_button.pressed.connect(_submit_current_answer)
-	restart_button.pressed.connect(start_game)
+	restart_button.pressed.connect(_restart_or_retry)
 	reward_layer.reward_selected.connect(_select_reward)
 	start_game()
 
@@ -97,6 +97,7 @@ func _process(delta: float) -> void:
 func start_game() -> void:
 	typing_game.start()
 	reward_layer.overlay.visible = false
+	restart_button.text = "もう一度遊ぶ"
 	input_line_edit.editable = true
 	submit_button.disabled = false
 	feedback_label.text = "ローマ字で入力してください。"
@@ -229,13 +230,30 @@ func _finish_game() -> void:
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
-	if current_set < TOTAL_SETS:
+	if not typing_game.state.last_set_cleared and current_set < TOTAL_SETS:
+		restart_button.text = "このステージを再挑戦"
+		feedback_label.text = "目標未達成…「このステージを再挑戦」でやり直せます。"
+	elif current_set < TOTAL_SETS:
 		reward_layer.show_selection(current_set, selected_rewards, Callable(self, "_can_select_reward"))
 		feedback_label.text = "報酬を選択してください。"
 	else:
 		game_result = "clear" if typing_game.all_sets_cleared else "failed"
 		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…「もう一度遊ぶ」で再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
+
+func _restart_or_retry() -> void:
+	if typing_game.state.retry_available:
+		typing_game.retry_stage()
+		input_line_edit.editable = true
+		submit_button.disabled = false
+		last_valid_input = ""
+		ignore_empty_submit = false
+		input_line_edit.clear()
+		_update_prompt_view()
+		_update_hud()
+		input_line_edit.grab_focus()
+	else:
+		start_game()
 
 func _select_reward(index: int) -> void:
 	if is_playing or waiting_for_next_set:
@@ -319,8 +337,11 @@ func _reward_stack_count(reward_name: String) -> int:
 	return typing_game.state.reward_stack_count(reward_name)
 
 func _can_select_reward(reward_name: String) -> bool:
-	if reward_name == GameConfig.COMBO_REWARD and not typing_game.is_boss_set():
-		return false
+	for definition in GameConfig.REWARD_DEFINITIONS:
+		if String(definition.get("name", "")) == reward_name:
+			if bool(definition.get("boss_only", false)) and not typing_game.is_boss_set():
+				return false
+			break
 	return typing_game.state.can_select_reward(reward_name)
 
 func _reward_history_text() -> String:
