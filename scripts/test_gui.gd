@@ -1,8 +1,10 @@
 extends SceneTree
 
 var failures: Array[String] = []
+var timed_out := false
 
 func _init() -> void:
+	create_timer(30.0).timeout.connect(_on_timeout)
 	var main: Variant = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -20,6 +22,13 @@ func _init() -> void:
 	main._on_input_changed("x")
 	_assert(main.input_line_edit.text.is_empty(), "invalid input after a new prompt should not restore the previous answer")
 	main.start_game()
+	main.typing_game.state.target_score = 500
+	main._finish_game()
+	_assert(main.typing_game.state.retry_available, "failed set should expose retry state")
+	_assert(main.restart_button.text == "このステージを再挑戦", "failed set should offer stage retry")
+	main._restart_or_retry()
+	_assert(main.is_playing, "retry action should restart the current set")
+	main.typing_game.state.target_score = 0
 	main.selected_rewards.append("ノーミス時のスコア加算")
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
@@ -29,6 +38,7 @@ func _init() -> void:
 	_assert(not main.is_playing, "next set should not start before input")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
+	main.typing_game.state.target_score = 0
 	main._finish_game()
 	main._select_reward(0)
 	_assert(main._reward_stack_count("中ボス報酬") == 1, "boss reward should be selectable on a boss set")
@@ -42,6 +52,7 @@ func _init() -> void:
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
 	main.queue_free()
 	await process_frame
+	timed_out = true
 	if failures.is_empty():
 		print("GUI smoke test passed.")
 		quit(0)
@@ -49,6 +60,11 @@ func _init() -> void:
 		for failure in failures:
 			push_error(failure)
 		quit(1)
+
+func _on_timeout() -> void:
+	if not timed_out:
+		push_error("GUI smoke test timed out.")
+		quit(2)
 
 func _key_event(code: Key) -> InputEventKey:
 	var event: InputEventKey = InputEventKey.new()
