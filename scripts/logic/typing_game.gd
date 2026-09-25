@@ -32,6 +32,7 @@ func clear_set() -> bool:
 	all_sets_cleared = true
 	for result in set_results.values():
 		all_sets_cleared = all_sets_cleared and bool(result)
+	all_sets_cleared = set_results.size() >= GameConfig.TOTAL_SETS and all_sets_cleared
 	if state.last_set_cleared and not previously_cleared:
 		state.stage_clears += 1
 	state.retry_available = not state.last_set_cleared
@@ -50,7 +51,10 @@ func resolve_timeout() -> String:
 	if state.is_playing:
 		finish_set()
 		clear_set()
-	state.game_result = "clear" if all_sets_cleared else "failed"
+	if state.current_set >= GameConfig.TOTAL_SETS:
+		state.game_result = "clear" if all_sets_cleared else "failed"
+	else:
+		state.game_result = ""
 	return state.game_result
 
 func submit_answer(answer: String, base_reward_stacks: int = 0, combo_reward_stacks: int = 0) -> Dictionary:
