@@ -302,8 +302,8 @@ func _accepted_answers_for_prompt(prompt: Dictionary) -> Array[String]:
 func _reward_stack_count(reward_name: String) -> int:
 	return typing_game.state.reward_stack_count(reward_name)
 
-func _can_select_reward(reward_name: String) -> bool:
-	return typing_game.state.can_select_reward(reward_name)
+func _can_select_reward(reward_name: String, set_number: int = 1, boss_sets: Array = GameConfig.BOSS_SETS) -> bool:
+	return typing_game.state.can_select_reward(reward_name, set_number, boss_sets)
 
 func _reward_history_text() -> String:
 	return GameState.reward_history_text(selected_rewards)

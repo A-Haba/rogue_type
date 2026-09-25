@@ -16,6 +16,11 @@ var available_rewards: Array = []
 
 func _ready() -> void:
 	overlay.visible = false
+	while buttons.size() < GameConfig.REWARD_DEFINITIONS.size():
+		var button := Button.new()
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		$Overlay/RewardCard/RewardPanel/RewardButtons.add_child(button)
+		buttons.append(button)
 	for index in buttons.size():
 		buttons[index].pressed.connect(_on_reward_pressed.bind(index))
 
@@ -27,7 +32,7 @@ func show_selection(current_set: int, selected_rewards: Array[String], can_selec
 	for index in buttons.size():
 		buttons[index].visible = index < available_rewards.size()
 		buttons[index].text = _reward_name(index)
-		buttons[index].disabled = not can_select.call(_reward_name(index))
+		buttons[index].disabled = not can_select.call(_reward_name(index), current_set, GameConfig.BOSS_SETS)
 	for button in buttons:
 		if not button.disabled:
 			button.grab_focus()

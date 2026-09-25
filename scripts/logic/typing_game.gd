@@ -46,7 +46,7 @@ func submit_answer(answer: String, base_reward_stacks: int = 0, combo_reward_sta
 		state.score += _miss_reward()
 		return {"correct": false, "empty": false, "expected": expected}
 	state.solved_count += 1
-	var points := GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE * (1 + combo_reward_stacks)) + _effect_amount("flat_score")
+	var points := GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE * (1 + _effect_amount("combo"))) + _effect_amount("flat_score")
 	points += _character_bonus()
 	if is_boss_set():
 		points += _effect_amount("boss_score")
