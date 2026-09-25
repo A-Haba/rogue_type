@@ -37,6 +37,7 @@ func _init() -> void:
 	typing_game.state.is_playing = true
 	_assert(typing_game.clear_set(), "a zero-target set should clear")
 	_assert(typing_game.state.stage_status == "cleared", "cleared set should expose stage status")
+	_assert(not typing_game.all_sets_cleared, "an incomplete set sequence should not be globally cleared")
 	typing_game.state.target_score = 500
 	typing_game.state.is_playing = true
 	typing_game.finish_set()
@@ -47,7 +48,14 @@ func _init() -> void:
 	typing_game.state.target_score = 0
 	typing_game.finish_set()
 	typing_game.clear_set()
-	_assert(typing_game.all_sets_cleared, "successful retry should restore the overall clear state")
+	_assert(not typing_game.all_sets_cleared, "successful retry before the final set should not globally clear")
+	typing_game.set_results[2] = true
+	typing_game.set_results[3] = true
+	typing_game.state.current_set = GameConfig.TOTAL_SETS
+	typing_game.state.is_playing = true
+	typing_game.state.target_score = 0
+	_assert(typing_game.resolve_timeout() == "clear", "final timeout should resolve the cumulative clear state")
+	_assert(typing_game.state.game_result == "clear", "final clear should set the game result")
 	typing_game.state.retry_available = true
 	typing_game.start_next_set()
 	_assert(not typing_game.state.retry_available, "starting the next set should clear retry availability")

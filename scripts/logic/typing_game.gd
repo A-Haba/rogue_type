@@ -19,29 +19,43 @@ func start() -> void:
 	_next_prompt()
 
 func is_boss_set() -> bool:
-	return GameConfig.BOSS_SETS.has(state.current_set)
+	return bool(GameConfig.stage_definition(state.current_set).get("boss", false))
 
 func set_score() -> int:
 	return state.score - state.set_start_score
 
 func clear_set() -> bool:
-	state.last_set_cleared = set_score() >= state.target_score
+	state.last_set_cleared = boss_defeated() if is_boss_set() else set_score() >= state.target_score
 	state.stage_status = "cleared" if state.last_set_cleared else "failed"
 	var previously_cleared := bool(set_results.get(state.current_set, false))
 	set_results[state.current_set] = state.last_set_cleared
 	all_sets_cleared = true
 	for result in set_results.values():
 		all_sets_cleared = all_sets_cleared and bool(result)
+	all_sets_cleared = set_results.size() >= GameConfig.TOTAL_SETS and all_sets_cleared
 	if state.last_set_cleared and not previously_cleared:
 		state.stage_clears += 1
 	state.retry_available = not state.last_set_cleared
 	return state.last_set_cleared
+
+func boss_defeated() -> bool:
+	return is_boss_set() and set_score() >= state.target_score
 
 func tick(delta: float) -> bool:
 	if not state.is_playing:
 		return false
 	state.remaining_time = max(state.remaining_time - delta, 0.0)
 	return state.remaining_time <= 0.0
+
+func resolve_timeout() -> String:
+	if state.is_playing:
+		finish_set()
+		clear_set()
+	if state.current_set >= GameConfig.TOTAL_SETS:
+		state.game_result = "clear" if all_sets_cleared else "failed"
+	else:
+		state.game_result = ""
+	return state.game_result
 
 func submit_answer(answer: String, base_reward_stacks: int = 0, combo_reward_stacks: int = 0) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
@@ -74,10 +88,11 @@ func start_next_set() -> void:
 	state.retry_available = false
 	state.current_set += 1
 	state.set_start_score = state.score
-	state.target_score = GameConfig.TARGET_SCORE_PER_SET + (100 * maxi(state.current_set - 1, 0))
+	var definition := GameConfig.stage_definition(state.current_set)
+	state.target_score = int(definition["target"])
 	state.set_missed_count = state.missed_count
 	state.set_submitted_count = state.submitted_count
-	state.remaining_time = GameConfig.ROUND_TIME + (5.0 * state.reward_stack_count(GameConfig.TIME_REWARD))
+	state.remaining_time = float(definition["time"]) + (5.0 * state.reward_stack_count(GameConfig.TIME_REWARD))
 	state.is_playing = true
 	state.stage_status = "playing"
 	prompt_pool = PromptDefinitions.for_set(state.current_set)
@@ -99,7 +114,8 @@ func retry_stage() -> void:
 	state.streak = 0
 	state.missed_count = state.set_missed_count
 	state.submitted_count = state.set_submitted_count
-	state.remaining_time = GameConfig.ROUND_TIME + (5.0 * state.reward_stack_count(GameConfig.TIME_REWARD))
+	var definition := GameConfig.stage_definition(state.current_set)
+	state.remaining_time = float(definition["time"]) + (5.0 * state.reward_stack_count(GameConfig.TIME_REWARD))
 	state.retry_available = false
 	state.stage_status = "playing"
 	state.is_playing = true

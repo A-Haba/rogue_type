@@ -225,8 +225,7 @@ func _submit_current_answer() -> void:
 func _finish_game() -> void:
 	if not is_playing:
 		return
-	typing_game.finish_set()
-	typing_game.clear_set()
+	typing_game.resolve_timeout()
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true

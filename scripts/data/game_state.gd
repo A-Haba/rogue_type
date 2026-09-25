@@ -1,7 +1,7 @@
 class_name GameState
 extends RefCounted
 
-var remaining_time := GameConfig.ROUND_TIME
+var remaining_time := float(GameConfig.stage_definition(1)["time"])
 var score := 0
 var streak := 0
 var solved_count := 0
@@ -13,7 +13,7 @@ var current_set := 1
 var selected_rewards: Array[String] = []
 var is_playing := false
 var waiting_for_next_set := false
-var target_score := GameConfig.TARGET_SCORE_PER_SET
+var target_score := int(GameConfig.stage_definition(1)["target"])
 var set_start_score := 0
 var last_set_cleared := false
 var game_result := ""
@@ -23,7 +23,7 @@ var last_reward := ""
 var retry_available := false
 
 func reset() -> void:
-	remaining_time = GameConfig.ROUND_TIME
+	remaining_time = float(GameConfig.stage_definition(1)["time"])
 	score = 0
 	streak = 0
 	solved_count = 0
@@ -35,7 +35,7 @@ func reset() -> void:
 	selected_rewards.clear()
 	is_playing = true
 	waiting_for_next_set = false
-	target_score = GameConfig.TARGET_SCORE_PER_SET
+	target_score = int(GameConfig.stage_definition(1)["target"])
 	set_start_score = 0
 	last_set_cleared = false
 	game_result = ""
