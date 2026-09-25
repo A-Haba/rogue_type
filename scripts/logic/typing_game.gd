@@ -141,7 +141,7 @@ func retry_stage() -> void:
 	state.missed_count = state.set_missed_count
 	state.submitted_count = state.set_submitted_count
 	var definition := GameConfig.stage_definition(state.current_set)
-	state.remaining_time = float(definition["time"]) + (5.0 * state.reward_stack_count(GameConfig.TIME_REWARD))
+	state.remaining_time = float(definition["time"]) + _effect_amount("time")
 	state.retry_available = false
 	state.stage_status = "playing"
 	state.is_playing = true
