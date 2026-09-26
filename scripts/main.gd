@@ -197,11 +197,7 @@ func _submit_current_answer() -> void:
 	if not is_playing or current_prompt.is_empty():
 		return
 	var expected := typing_game.primary_answer()
-	var result := typing_game.submit_answer(
-		input_line_edit.text,
-		typing_game.state.reward_stack_count(GameConfig.BASE_SCORE_REWARD),
-		typing_game.state.reward_stack_count(GameConfig.COMBO_REWARD)
-	)
+	var result := typing_game.submit_answer(input_line_edit.text)
 	if result["empty"]:
 		if ignore_empty_submit:
 			ignore_empty_submit = false
@@ -335,13 +331,8 @@ func _accepted_answers_for_prompt(prompt: Dictionary) -> Array[String]:
 func _reward_stack_count(reward_name: String) -> int:
 	return typing_game.state.reward_stack_count(reward_name)
 
-func _can_select_reward(reward_name: String) -> bool:
-	for definition in GameConfig.REWARD_DEFINITIONS:
-		if String(definition.get("name", "")) == reward_name:
-			if bool(definition.get("boss_only", false)) and not typing_game.is_boss_set():
-				return false
-			break
-	return typing_game.state.can_select_reward(reward_name)
+func _can_select_reward(reward_name: String, set_number: int = 1, boss_sets: Array = GameConfig.BOSS_SETS) -> bool:
+	return typing_game.state.can_select_reward(reward_name, set_number, boss_sets)
 
 func _reward_history_text() -> String:
 	return GameState.reward_history_text(selected_rewards)

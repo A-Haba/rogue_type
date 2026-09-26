@@ -33,17 +33,23 @@ func _init() -> void:
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
-	main._select_reward(1)
+	_select_reward(main, "制限時間＋5秒")
 	_assert(main.waiting_for_next_set, "reward selection should wait for input")
 	_assert(not main.is_playing, "next set should not start before input")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
-	main._select_reward(1)
+	_select_reward(main, "中ボス報酬")
+	_assert(main._reward_stack_count("中ボス報酬") == 1, "boss reward should be selectable on a boss set")
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.is_playing and main.current_set == 3, "boss reward selection should start the next set")
+	main.typing_game.state.target_score = 0
+	main._finish_game()
+	_select_reward(main, "制限時間＋5秒")
 	_assert(main._reward_stack_count("制限時間＋5秒") == 2, "time reward should be selected twice")
 	main._unhandled_input(_key_event(KEY_ENTER))
-	_assert(main.is_playing and main.current_set == 3, "second reward selection should also start the next set")
+	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
 	main.queue_free()
 	await process_frame
@@ -73,6 +79,13 @@ func _type_text(main: Variant, text: String) -> void:
 		event.unicode = character.unicode_at(0)
 		main._unhandled_input(event)
 		await process_frame
+
+func _select_reward(main: Variant, reward_name: String) -> void:
+	for index in main.reward_layer.available_rewards.size():
+		if String(main.reward_layer.available_rewards[index].get("name", "")) == reward_name:
+			main._select_reward(index)
+			return
+	_assert(false, "reward should be available: %s" % reward_name)
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:

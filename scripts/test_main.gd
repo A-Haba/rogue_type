@@ -1,8 +1,10 @@
 extends SceneTree
 
 var failures: Array[String] = []
+var timed_out := false
 
 func _init() -> void:
+	create_timer(30.0).timeout.connect(_on_timeout)
 	var main := preload("res://scripts/main.gd").new()
 	main.current_prompt = {"kana": "し", "romaji": "shi"}
 	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
@@ -27,6 +29,17 @@ func _init() -> void:
 	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
 	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
 	_assert(not main._can_select_reward("未定義報酬"), "undefined rewards should not be selectable")
+	_assert(GameConfig.REWARD_DEFINITIONS[0].has("effect"), "rewards should be data-driven")
+	_assert(GameConfig.REWARD_DEFINITIONS[0].has("description"), "rewards should expose descriptions")
+	var reward_state := GameState.new()
+	_assert(not reward_state.can_select_reward(GameConfig.BOSS_REWARD, 1, GameConfig.BOSS_SETS), "boss rewards require a boss set")
+	_assert(reward_state.can_select_reward(GameConfig.BOSS_REWARD, 2, GameConfig.BOSS_SETS), "boss rewards should be available on boss sets")
+	typing_game.state.selected_rewards = [GameConfig.SCORE_MULTIPLIER_REWARD]
+	typing_game.current_prompt = {"kana": "し", "romaji": "shi"}
+	typing_game.current_answers = ["shi"]
+	var score_before := typing_game.state.score
+	typing_game.submit_answer("shi")
+	_assert(typing_game.state.score - score_before >= 125, "score multiplier should affect correct answers")
 	var state := GameState.new()
 	_assert(state.stage_status == "playing", "new state should start in playing status")
 	_assert(PromptDefinitions.for_set(1).size() > 0, "set prompt pool should not be empty")
@@ -59,7 +72,7 @@ func _init() -> void:
 	typing_game.state.retry_available = true
 	typing_game.start_next_set()
 	_assert(not typing_game.state.retry_available, "starting the next set should clear retry availability")
-	_assert(not main._can_select_reward(GameConfig.COMBO_REWARD), "boss-only rewards should be unavailable outside boss sets")
+	_assert(not main._can_select_reward(GameConfig.BOSS_REWARD), "boss rewards should be unavailable outside boss sets")
 	main.free()
 	if failures.is_empty():
 		print("All tests passed.")
@@ -68,6 +81,12 @@ func _init() -> void:
 		for failure in failures:
 			push_error(failure)
 		quit(1)
+
+func _on_timeout() -> void:
+	if not timed_out:
+		timed_out = true
+		push_error("Test timed out.")
+		quit(2)
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:
