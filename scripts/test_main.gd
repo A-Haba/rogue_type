@@ -1,8 +1,10 @@
 extends SceneTree
 
 var failures: Array[String] = []
+var timed_out := false
 
 func _init() -> void:
+	create_timer(30.0).timeout.connect(_on_timeout)
 	var main := preload("res://scripts/main.gd").new()
 	main.current_prompt = {"kana": "し", "romaji": "shi"}
 	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
@@ -79,6 +81,12 @@ func _init() -> void:
 		for failure in failures:
 			push_error(failure)
 		quit(1)
+
+func _on_timeout() -> void:
+	if not timed_out:
+		timed_out = true
+		push_error("Test timed out.")
+		quit(2)
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:
