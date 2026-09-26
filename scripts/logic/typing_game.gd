@@ -57,7 +57,7 @@ func resolve_timeout() -> String:
 		state.game_result = ""
 	return state.game_result
 
-func submit_answer(answer: String, base_reward_stacks: int = 0, combo_reward_stacks: int = 0) -> Dictionary:
+func submit_answer(answer: String) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
 	var expected := primary_answer()
 	if normalized.is_empty():

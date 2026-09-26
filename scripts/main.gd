@@ -197,11 +197,7 @@ func _submit_current_answer() -> void:
 	if not is_playing or current_prompt.is_empty():
 		return
 	var expected := typing_game.primary_answer()
-	var result := typing_game.submit_answer(
-		input_line_edit.text,
-		typing_game.state.reward_stack_count(GameConfig.BASE_SCORE_REWARD),
-		typing_game.state.reward_stack_count(GameConfig.COMBO_REWARD)
-	)
+	var result := typing_game.submit_answer(input_line_edit.text)
 	if result["empty"]:
 		if ignore_empty_submit:
 			ignore_empty_submit = false
