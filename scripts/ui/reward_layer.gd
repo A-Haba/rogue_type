@@ -28,7 +28,7 @@ func show_selection(current_set: int, selected_rewards: Array[String], can_selec
 	overlay.visible = true
 	status_label.text = "セット%d終了！ 次の報酬を1つ選んでください。" % current_set
 	history_label.text = "取得済み: %s" % _reward_history_text(selected_rewards)
-	available_rewards = GameConfig.reward_definitions(GameConfig.BOSS_SETS.has(current_set))
+available_rewards = GameConfig.reward_definitions(bool(GameConfig.stage_definition(current_set).get("boss", false)))
 	for index in buttons.size():
 		buttons[index].visible = index < available_rewards.size()
 		buttons[index].text = _reward_name(index)
