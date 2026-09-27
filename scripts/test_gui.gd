@@ -42,8 +42,14 @@ func _init() -> void:
 	main._finish_game()
 	_assert(main.typing_game.state.retry_available, "failed set should expose retry state")
 	_assert(main.restart_button.text == "このステージを再挑戦", "failed set should offer stage retry")
+	_assert(main.effect_label.text == "STAGE FAILED", "failed set should show its effect")
 	main._restart_or_retry()
 	_assert(main.is_playing, "retry action should restart the current set")
+	_assert(main.effect_label.text.is_empty(), "retry should clear the previous effect")
+	_assert(main.effect_label.modulate == Color.WHITE, "retry should reset effect opacity")
+	_assert(main.effect_label.scale == Vector2.ONE, "retry should reset effect scale")
+	await create_timer(0.75).timeout
+	_assert(main.effect_label.text.is_empty(), "the previous effect tween should not clear a later effect after retry")
 	main.typing_game.state.target_score = 0
 	main.selected_rewards.append("ノーミス時のスコア加算")
 	main._finish_game()

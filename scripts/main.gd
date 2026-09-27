@@ -102,12 +102,8 @@ func _process(delta: float) -> void:
 
 func start_game() -> void:
 	typing_game.start()
-	if effect_tween and effect_tween.is_valid():
-		effect_tween.kill()
+	_reset_effect()
 	effect_counts.clear()
-	effect_label.text = ""
-	effect_label.modulate = Color.WHITE
-	effect_label.scale = Vector2.ONE
 	reward_layer.overlay.visible = false
 	restart_button.text = "もう一度遊ぶ"
 	input_line_edit.editable = true
@@ -119,6 +115,13 @@ func start_game() -> void:
 	_update_prompt_view()
 	_update_hud()
 	input_line_edit.grab_focus()
+
+func _reset_effect() -> void:
+	if effect_tween and effect_tween.is_valid():
+		effect_tween.kill()
+	effect_label.text = ""
+	effect_label.modulate = Color.WHITE
+	effect_label.scale = Vector2.ONE
 
 func _update_prompt_view() -> void:
 	if current_prompt.is_empty():
@@ -260,6 +263,7 @@ func _finish_game() -> void:
 
 func _restart_or_retry() -> void:
 	if typing_game.state.retry_available:
+		_reset_effect()
 		typing_game.retry_stage()
 		input_line_edit.editable = true
 		submit_button.disabled = false
