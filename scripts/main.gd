@@ -11,6 +11,7 @@ var ignore_empty_submit := false
 var effect_counts := {}
 var effect_queue: Array[String] = []
 var effect_tween: Tween
+var score_tween: Tween
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
@@ -29,6 +30,10 @@ var effect_tween: Tween
 @onready var stage_label: Label = $Content/Root/GameHeader/StageLabel
 @onready var state_label: Label = $Content/Root/GameHeader/StateLabel
 @onready var reward_effect_label: Label = $Content/Root/GameHeader/RewardEffectLabel
+@onready var score_calculation: PanelContainer = $ScoreCalculation
+@onready var score_rows: VBoxContainer = $ScoreCalculation/Card/Body/Rows
+@onready var score_total_label: Label = $ScoreCalculation/Card/Body/TotalLabel
+@onready var score_continue_button: Button = $ScoreCalculation/Card/Body/ContinueButton
 
 var remaining_time: float:
 	get: return typing_game.state.remaining_time
@@ -91,6 +96,7 @@ func _ready() -> void:
 	submit_button.pressed.connect(_submit_current_answer)
 	restart_button.pressed.connect(_restart_or_retry)
 	reward_layer.reward_selected.connect(_select_reward)
+	score_continue_button.pressed.connect(_confirm_score)
 	start_game()
 
 func _process(delta: float) -> void:
@@ -103,6 +109,9 @@ func _process(delta: float) -> void:
 
 func start_game() -> void:
 	typing_game.start()
+	if score_tween and score_tween.is_valid():
+		score_tween.kill()
+	score_calculation.visible = false
 	_reset_effect()
 	effect_counts.clear()
 	reward_layer.overlay.visible = false
@@ -142,6 +151,8 @@ func _update_prompt_view() -> void:
 	_update_progress("")
 
 func _on_input_changed(new_text: String) -> void:
+	if typing_game.state.is_calculating_score:
+		return
 	if suppress_text_change:
 		suppress_text_change = false
 		if new_text == suppressed_text:
@@ -172,10 +183,18 @@ func _handle_input_change(normalized: String) -> void:
 		_submit_current_answer()
 
 func _on_input_submitted(_new_text: String) -> void:
-	_submit_current_answer()
+	if typing_game.state.is_calculating_score:
+		_confirm_score()
+	else:
+		_submit_current_answer()
 	_ensure_input_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if typing_game.state.is_calculating_score and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE:
+			_confirm_score()
+			get_viewport().set_input_as_handled()
+		return
 	if waiting_for_next_set and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE:
 			_start_next_set()
@@ -212,7 +231,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _submit_current_answer() -> void:
-	if not is_playing or current_prompt.is_empty():
+	if not is_playing or typing_game.state.is_calculating_score or current_prompt.is_empty():
 		return
 	var expected := typing_game.primary_answer()
 	var result := typing_game.submit_answer(input_line_edit.text)
@@ -224,7 +243,7 @@ func _submit_current_answer() -> void:
 		_play_feedback(false)
 		_play_effect("miss", "MISS")
 	elif result["correct"]:
-		feedback_label.text = "正解！ 次のお題へ。"
+		feedback_label.text = "正解！ 得点を確認してください。"
 		_play_feedback(true)
 		_play_effect("correct", "正解！")
 		if streak >= 2:
@@ -232,7 +251,7 @@ func _submit_current_answer() -> void:
 		last_valid_input = ""
 		ignore_empty_submit = true
 		_set_input_text("", true)
-		_update_prompt_view()
+		_show_score_calculation(result["score"])
 	else:
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
 		_play_feedback(false)
@@ -245,6 +264,7 @@ func _finish_game() -> void:
 	if not is_playing:
 		return
 	typing_game.resolve_timeout()
+	score_calculation.visible = false
 	_play_effect("stage_clear" if typing_game.state.last_set_cleared else "stage_failed", "STAGE CLEAR!" if typing_game.state.last_set_cleared else "STAGE FAILED")
 	if typing_game.is_boss_set() and typing_game.state.last_set_cleared:
 		_play_effect("boss_defeat", "中ボス撃破！")
@@ -266,6 +286,7 @@ func _finish_game() -> void:
 
 func _restart_or_retry() -> void:
 	if typing_game.state.retry_available:
+		score_calculation.visible = false
 		_reset_effect()
 		typing_game.retry_stage()
 		input_line_edit.editable = true
@@ -299,6 +320,43 @@ func _start_next_set() -> void:
 	submit_button.disabled = false
 	last_valid_input = ""
 	input_line_edit.clear()
+	_update_prompt_view()
+	_update_hud()
+	input_line_edit.grab_focus()
+
+func _show_score_calculation(breakdown: Dictionary) -> void:
+	if score_tween and score_tween.is_valid():
+		score_tween.kill()
+	input_line_edit.editable = false
+	submit_button.disabled = true
+	for child in score_rows.get_children():
+		child.queue_free()
+	for row in breakdown.get("rows", []):
+		var line := Label.new()
+		line.text = "%s　%s = %+d" % [row["label"], row["formula"], int(row["points"])]
+		line.modulate.a = 0.0
+		score_rows.add_child(line)
+	score_total_label.text = "このお題の得点　%+d" % int(breakdown.get("total", 0))
+	score_total_label.modulate.a = 0.0
+	score_calculation.visible = true
+	score_tween = create_tween()
+	score_tween.set_parallel(false)
+	for line in score_rows.get_children():
+		score_tween.tween_interval(0.18)
+		score_tween.tween_property(line, "modulate:a", 1.0, 0.2)
+	score_tween.tween_interval(0.18)
+	score_tween.tween_property(score_total_label, "modulate:a", 1.0, 0.25)
+
+func _confirm_score() -> void:
+	if not typing_game.state.is_calculating_score:
+		return
+	typing_game.confirm_score()
+	if score_tween and score_tween.is_valid():
+		score_tween.kill()
+	score_calculation.visible = false
+	score_total_label.modulate.a = 1.0
+	input_line_edit.editable = true
+	submit_button.disabled = false
 	_update_prompt_view()
 	_update_hud()
 	input_line_edit.grab_focus()

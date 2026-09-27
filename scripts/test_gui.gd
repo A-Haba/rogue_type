@@ -21,7 +21,14 @@ func _init() -> void:
 	_assert(main.solved_count == 1, "correct input should be submitted automatically")
 	_assert(main.effect_counts.get("correct", 0) == 1, "correct effect should play once")
 	_assert(main.input_line_edit.text.is_empty(), "input should clear after automatic submission")
-	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.score_calculation.visible, "correct input should show score calculation")
+	_assert(main.typing_game.state.is_calculating_score, "correct input should pause for score confirmation")
+	var paused_time: float = main.remaining_time
+	main.typing_game.tick(1.0)
+	_assert(is_equal_approx(main.remaining_time, paused_time), "timer should pause during score calculation")
+	main.input_line_edit.text_submitted.emit(main.input_line_edit.text)
+	_assert(not main.score_calculation.visible, "Enter should close score calculation")
+	_assert(not main.typing_game.state.is_calculating_score, "Enter should confirm score calculation")
 	_assert(main.missed_count == 0, "Enter immediately after auto submission should not miss the next prompt")
 	main.selected_rewards.append(GameConfig.MISS_RISK_REWARD)
 	var score_before_invalid_input: int = main.score

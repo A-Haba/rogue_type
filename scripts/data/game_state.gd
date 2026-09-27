@@ -12,6 +12,8 @@ var set_submitted_count := 0
 var current_set := 1
 var selected_rewards: Array[String] = []
 var is_playing := false
+var is_calculating_score := false
+var pending_score := {}
 var waiting_for_next_set := false
 var target_score := int(GameConfig.stage_definition(1)["target"])
 var set_start_score := 0
@@ -34,6 +36,8 @@ func reset() -> void:
 	current_set = 1
 	selected_rewards.clear()
 	is_playing = true
+	is_calculating_score = false
+	pending_score.clear()
 	waiting_for_next_set = false
 	target_score = int(GameConfig.stage_definition(1)["target"])
 	set_start_score = 0

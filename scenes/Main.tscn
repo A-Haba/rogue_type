@@ -169,6 +169,54 @@ custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 text = "もう一度遊ぶ"
 
+[node name="ScoreCalculation" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+offset_left = 80.0
+offset_top = 60.0
+offset_right = -80.0
+offset_bottom = -60.0
+
+[node name="Card" type="PanelContainer" parent="ScoreCalculation"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -330.0
+offset_top = -210.0
+offset_right = 330.0
+offset_bottom = 210.0
+
+[node name="Body" type="VBoxContainer" parent="ScoreCalculation/Card"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="ScoreCalculation/Card/Body"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+text = "得点計算"
+
+[node name="Rows" type="VBoxContainer" parent="ScoreCalculation/Card/Body"]
+layout_mode = 2
+
+[node name="TotalLabel" type="Label" parent="ScoreCalculation/Card/Body"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+text = "このお題の得点 0"
+
+[node name="ContinueButton" type="Button" parent="ScoreCalculation/Card/Body"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "次のお題へ (Enter / Space)"
+
 [node name="RewardLayer" type="CanvasLayer" parent="."]
 layer = 10
 script = ExtResource("3_reward_layer")

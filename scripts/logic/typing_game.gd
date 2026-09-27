@@ -42,7 +42,7 @@ func boss_defeated() -> bool:
 	return is_boss_set() and set_score() >= state.target_score
 
 func tick(delta: float) -> bool:
-	if not state.is_playing:
+	if not state.is_playing or state.is_calculating_score:
 		return false
 	state.remaining_time = max(state.remaining_time - delta, 0.0)
 	return state.remaining_time <= 0.0
@@ -63,6 +63,8 @@ func register_miss() -> void:
 	state.score += _miss_reward()
 
 func submit_answer(answer: String) -> Dictionary:
+	if state.is_calculating_score:
+		return {"correct": false, "empty": true, "expected": primary_answer()}
 	var normalized := answer.strip_edges().to_lower()
 	var expected := primary_answer()
 	if normalized.is_empty():
@@ -73,14 +75,34 @@ func submit_answer(answer: String) -> Dictionary:
 		register_miss()
 		return {"correct": false, "empty": false, "expected": expected}
 	state.solved_count += 1
-	var points := GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE * (1 + _effect_amount("combo"))) + _effect_amount("flat_score")
-	points += _character_bonus()
+	var rows: Array[Dictionary] = []
+	var base_points := GameConfig.BASE_SCORE + int(_effect_amount("flat_score"))
+	rows.append({"label": "基礎点", "formula": "%d + 報酬 %d" % [GameConfig.BASE_SCORE, int(_effect_amount("flat_score"))], "points": base_points})
+	var streak_points := int(state.streak * GameConfig.STREAK_SCORE * (1 + _effect_amount("combo")))
+	rows.append({"label": "連続正解ボーナス", "formula": "%d × %d × (1 + %.0f)" % [state.streak, GameConfig.STREAK_SCORE, _effect_amount("combo")], "points": streak_points})
+	var character_points := _character_bonus()
+	rows.append({"label": "特定文字ボーナス", "formula": "+%d" % character_points, "points": character_points})
+	var boss_points := 0
 	if is_boss_set():
-		points += _effect_amount("boss_score")
-	state.score += int(round(points * (1.0 + _effect_amount("score_multiplier"))))
+		boss_points = int(_effect_amount("boss_score"))
+		if boss_points != 0:
+			rows.append({"label": "中ボスボーナス", "formula": "+%d" % boss_points, "points": boss_points})
+	var subtotal := base_points + streak_points + character_points + boss_points
+	var multiplier := _effect_amount("score_multiplier")
+	var total := int(round(subtotal * (1.0 + multiplier)))
+	rows.append({"label": "倍率", "formula": "%d × (1 + %.0f%%)" % [subtotal, multiplier * 100.0], "points": total - subtotal})
+	state.pending_score = {"rows": rows, "total": total}
+	state.is_calculating_score = true
 	state.streak += 1
+	return {"correct": true, "empty": false, "expected": expected, "score": state.pending_score}
+
+func confirm_score() -> void:
+	if not state.is_calculating_score:
+		return
+	state.score += int(state.pending_score.get("total", 0))
+	state.pending_score.clear()
+	state.is_calculating_score = false
 	_next_prompt()
-	return {"correct": true, "empty": false, "expected": expected}
 
 func finish_set() -> void:
 	state.is_playing = false
@@ -146,6 +168,8 @@ func retry_stage() -> void:
 	state.retry_available = false
 	state.stage_status = "playing"
 	state.is_playing = true
+	state.is_calculating_score = false
+	state.pending_score.clear()
 	_next_prompt()
 
 func is_correct_answer(answer: String) -> bool:
