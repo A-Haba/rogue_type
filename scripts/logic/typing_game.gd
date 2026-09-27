@@ -57,19 +57,20 @@ func resolve_timeout() -> String:
 		state.game_result = ""
 	return state.game_result
 
+func register_miss() -> void:
+	state.missed_count += 1
+	state.streak = 0
+	state.score += _miss_reward()
+
 func submit_answer(answer: String) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
 	var expected := primary_answer()
 	if normalized.is_empty():
-		state.missed_count += 1
-		state.streak = 0
-		state.score += _miss_reward()
+		register_miss()
 		return {"correct": false, "empty": true, "expected": expected}
 	state.submitted_count += 1
 	if not rules.is_correct(normalized, current_answers):
-		state.missed_count += 1
-		state.streak = 0
-		state.score += _miss_reward()
+		register_miss()
 		return {"correct": false, "empty": false, "expected": expected}
 	state.solved_count += 1
 	var points := GameConfig.BASE_SCORE + (state.streak * GameConfig.STREAK_SCORE * (1 + _effect_amount("combo"))) + _effect_amount("flat_score")

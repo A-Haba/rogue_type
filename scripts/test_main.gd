@@ -51,6 +51,14 @@ func _init() -> void:
 	_assert(typing_game.clear_set(), "a zero-target set should clear")
 	_assert(typing_game.state.stage_status == "cleared", "cleared set should expose stage status")
 	_assert(not typing_game.all_sets_cleared, "an incomplete set sequence should not be globally cleared")
+	var miss_game := TypingGame.new()
+	miss_game.state.selected_rewards = [GameConfig.MISS_RISK_REWARD]
+	miss_game.current_prompt = {"kana": "し", "romaji": "shi"}
+	miss_game.current_answers = ["shi"]
+	miss_game.submit_answer("wrong")
+	_assert(miss_game.state.score == 25, "miss-risk reward should apply to wrong answers")
+	miss_game.register_miss()
+	_assert(miss_game.state.score == 50, "miss-risk reward should apply to input errors")
 	typing_game.state.target_score = 500
 	typing_game.state.is_playing = true
 	typing_game.finish_set()

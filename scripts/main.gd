@@ -143,8 +143,7 @@ func _on_input_changed(new_text: String) -> void:
 
 func _handle_input_change(normalized: String) -> void:
 	if not _is_valid_prefix(normalized):
-		missed_count += 1
-		streak = 0
+		typing_game.register_miss()
 		_set_input_text(last_valid_input, true)
 		_update_progress(last_valid_input)
 		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"

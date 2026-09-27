@@ -22,7 +22,10 @@ func _init() -> void:
 	_assert(main.input_line_edit.text.is_empty(), "input should clear after automatic submission")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.missed_count == 0, "Enter immediately after auto submission should not miss the next prompt")
+	main.selected_rewards.append(GameConfig.MISS_RISK_REWARD)
+	var score_before_invalid_input: int = main.score
 	main._on_input_changed("x")
+	_assert(main.score == score_before_invalid_input + 25, "miss-risk reward should apply to invalid input")
 	_assert(main.input_line_edit.text.is_empty(), "invalid input after a new prompt should not restore the previous answer")
 	main.start_game()
 	main.typing_game.state.target_score = 500
@@ -60,7 +63,7 @@ func _init() -> void:
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
-	_assert(main.state_label.text == "失敗・再挑戦" or main.state_label.text == "クリア", "final result state should be visible")
+	_assert(main.state_label.text == "クリア", "all cleared sets should show the final clear state")
 	main.queue_free()
 	await process_frame
 	timed_out = true
