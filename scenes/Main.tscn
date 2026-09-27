@@ -157,6 +157,13 @@ layout_mode = 2
 autowrap_mode = 3
 text = "ローマ字で入力してください。"
 
+[node name="EffectLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.35, 1)
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+text = ""
+
 [node name="RestartButton" type="Button" parent="Content/Root"]
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2

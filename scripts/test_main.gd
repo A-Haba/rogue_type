@@ -23,6 +23,7 @@ func _init() -> void:
 	var expected_before_transition := typing_game.primary_answer()
 	var submit_result := typing_game.submit_answer("shi")
 	_assert(submit_result["expected"] == expected_before_transition, "submit result should retain the answered prompt")
+	_assert(typing_game.state.streak == 1, "correct submission should advance streak exactly once")
 	_assert(main.ROUND_TIME == 30.0, "each set should last 30 seconds")
 	_assert(main.TOTAL_SETS == 4, "the game should have four sets")
 	main.selected_rewards = ["基礎スコア加算", "基礎スコア加算", "ノーミス時のスコア加算"]

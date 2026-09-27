@@ -8,6 +8,9 @@ var suppress_text_change := false
 var suppressed_text := ""
 var last_valid_input := ""
 var ignore_empty_submit := false
+var effect_counts := {}
+var effect_queue: Array[String] = []
+var effect_tween: Tween
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
@@ -19,6 +22,7 @@ var ignore_empty_submit := false
 @onready var progress_label: RichTextLabel = $Content/Root/HUDPanel/PanelMargin/PanelBody/ProgressLabel
 @onready var input_line_edit: LineEdit = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/InputLineEdit
 @onready var feedback_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/FeedbackLabel
+@onready var effect_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/EffectLabel
 @onready var submit_button: Button = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/SubmitButton
 @onready var restart_button: Button = $Content/Root/RestartButton
 @onready var reward_layer: RewardLayer = $RewardLayer
@@ -99,6 +103,8 @@ func _process(delta: float) -> void:
 
 func start_game() -> void:
 	typing_game.start()
+	_reset_effect()
+	effect_counts.clear()
 	reward_layer.overlay.visible = false
 	restart_button.text = "もう一度遊ぶ"
 	input_line_edit.editable = true
@@ -110,6 +116,15 @@ func start_game() -> void:
 	_update_prompt_view()
 	_update_hud()
 	input_line_edit.grab_focus()
+
+func _reset_effect() -> void:
+	if effect_tween and effect_tween.is_valid():
+		effect_tween.kill()
+	effect_queue.clear()
+	effect_tween = null
+	effect_label.text = ""
+	effect_label.modulate = Color.WHITE
+	effect_label.scale = Vector2.ONE
 
 func _update_prompt_view() -> void:
 	if current_prompt.is_empty():
@@ -148,6 +163,7 @@ func _handle_input_change(normalized: String) -> void:
 		_update_progress(last_valid_input)
 		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
 		_play_feedback(false)
+		_play_effect("miss", "MISS")
 		_update_hud()
 		return
 	last_valid_input = normalized
@@ -206,9 +222,13 @@ func _submit_current_answer() -> void:
 			return
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
 		_play_feedback(false)
+		_play_effect("miss", "MISS")
 	elif result["correct"]:
 		feedback_label.text = "正解！ 次のお題へ。"
 		_play_feedback(true)
+		_play_effect("correct", "正解！")
+		if streak >= 2:
+			_play_effect("streak", "%d連続正解！" % streak)
 		last_valid_input = ""
 		ignore_empty_submit = true
 		_set_input_text("", true)
@@ -216,6 +236,7 @@ func _submit_current_answer() -> void:
 	else:
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
 		_play_feedback(false)
+		_play_effect("miss", "MISS")
 	_update_progress(input_line_edit.text if not result["correct"] else "")
 	_update_hud()
 	_ensure_input_focus()
@@ -224,6 +245,9 @@ func _finish_game() -> void:
 	if not is_playing:
 		return
 	typing_game.resolve_timeout()
+	_play_effect("stage_clear" if typing_game.state.last_set_cleared else "stage_failed", "STAGE CLEAR!" if typing_game.state.last_set_cleared else "STAGE FAILED")
+	if typing_game.is_boss_set() and typing_game.state.last_set_cleared:
+		_play_effect("boss_defeat", "中ボス撃破！")
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
@@ -235,11 +259,14 @@ func _finish_game() -> void:
 		feedback_label.text = "報酬を選択してください。"
 	else:
 		game_result = "clear" if typing_game.all_sets_cleared else "failed"
+		if game_result == "clear":
+			_play_effect("game_clear", "全ステージクリア！")
 		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…「もう一度遊ぶ」で再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
 
 func _restart_or_retry() -> void:
 	if typing_game.state.retry_available:
+		_reset_effect()
 		typing_game.retry_stage()
 		input_line_edit.editable = true
 		submit_button.disabled = false
@@ -261,6 +288,7 @@ func _select_reward(index: int) -> void:
 		return
 	reward_layer.confirm_selection(reward_name)
 	feedback_label.text = "%sを獲得！ Enter / Spaceで次のセットを開始します。" % reward_name
+	_play_effect("reward", "報酬獲得！")
 	_update_hud()
 
 func _start_next_set() -> void:
@@ -371,3 +399,30 @@ func _ensure_input_focus() -> void:
 func _apply_manual_input(value: String) -> void:
 	_set_input_text(value, true)
 	_handle_input_change(value.to_lower())
+
+func _play_effect(effect_name: String, text: String) -> void:
+	effect_counts[effect_name] = int(effect_counts.get(effect_name, 0)) + 1
+	effect_queue.append(text)
+	if effect_tween and effect_tween.is_valid():
+		return
+	_show_next_effect()
+
+func _show_next_effect() -> void:
+	if effect_queue.is_empty():
+		effect_tween = null
+		return
+	effect_label.text = effect_queue.pop_front()
+	effect_label.modulate = Color.WHITE
+	effect_label.scale = Vector2.ONE
+	effect_tween = create_tween()
+	effect_tween.set_parallel(true)
+	effect_tween.tween_property(effect_label, "modulate:a", 0.0, 0.7)
+	effect_tween.tween_property(effect_label, "scale", Vector2(1.15, 1.15), 0.18)
+	effect_tween.chain().tween_callback(_finish_effect)
+
+func _finish_effect() -> void:
+	effect_label.text = ""
+	effect_label.modulate = Color.WHITE
+	effect_label.scale = Vector2.ONE
+	effect_tween = null
+	_show_next_effect()
