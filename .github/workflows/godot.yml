@@ -17,7 +17,7 @@ jobs:
       - name: Validate project and run tests
         run: |
           godot --headless --path . --editor --quit
-          godot --headless --path . --script res://scripts/test_main.gd
+          timeout --signal=TERM --kill-after=5s 35s godot --headless --path . --script res://scripts/test_main.gd
       - name: Upload Godot logs
         if: failure()
         uses: actions/upload-artifact@v4
@@ -48,7 +48,7 @@ jobs:
       - name: Run GUI smoke test
         run: |
           godot --headless --path . --editor --quit
-          xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://scripts/test_gui.gd
+          timeout --signal=TERM --kill-after=5s 35s xvfb-run -a godot --path . --rendering-method gl_compatibility --script res://scripts/test_gui.gd
       - name: Upload GUI screenshot and logs
         if: always()
         uses: actions/upload-artifact@v4
