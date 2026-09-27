@@ -81,7 +81,7 @@ func submit_answer(answer: String) -> Dictionary:
 	var streak_points := int(state.streak * GameConfig.STREAK_SCORE * (1 + _effect_amount("combo")))
 	rows.append({"label": "連続正解ボーナス", "formula": "%d × %d × (1 + %.0f)" % [state.streak, GameConfig.STREAK_SCORE, _effect_amount("combo")], "points": streak_points})
 	var character_points := _character_bonus()
-	rows.append({"label": "特定文字ボーナス", "formula": "+%d" % character_points, "points": character_points})
+	rows.append({"label": "特定文字ボーナス", "formula": "+%d" % character_points, "points": character_points})
 	var boss_points := 0
 	if is_boss_set():
 		boss_points = int(_effect_amount("boss_score"))
