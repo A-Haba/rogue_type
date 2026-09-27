@@ -24,6 +24,11 @@ func _init() -> void:
 	var submit_result := typing_game.submit_answer("shi")
 	_assert(submit_result["expected"] == expected_before_transition, "submit result should retain the answered prompt")
 	_assert(typing_game.state.streak == 1, "correct submission should advance streak exactly once")
+	_assert(typing_game.state.is_calculating_score, "correct submission should enter score calculation")
+	_assert(typing_game.state.score == 0, "score should wait for calculation confirmation")
+	typing_game.confirm_score()
+	_assert(not typing_game.state.is_calculating_score, "score confirmation should leave calculation")
+	_assert(typing_game.state.score == 100, "score should be applied after confirmation")
 	_assert(main.ROUND_TIME == 30.0, "each set should last 30 seconds")
 	_assert(main.TOTAL_SETS == 4, "the game should have four sets")
 	main.selected_rewards = ["基礎スコア加算", "基礎スコア加算", "ノーミス時のスコア加算"]
@@ -40,7 +45,9 @@ func _init() -> void:
 	typing_game.current_answers = ["shi"]
 	var score_before := typing_game.state.score
 	typing_game.submit_answer("shi")
-	_assert(typing_game.state.score - score_before >= 125, "score multiplier should affect correct answers")
+	_assert(int(typing_game.state.pending_score["total"]) >= 125, "score multiplier should affect correct answers")
+	typing_game.confirm_score()
+	_assert(typing_game.state.score - score_before >= 125, "confirmed multiplied score should be applied")
 	var state := GameState.new()
 	_assert(state.stage_status == "playing", "new state should start in playing status")
 	_assert(PromptDefinitions.for_set(1).size() > 0, "set prompt pool should not be empty")

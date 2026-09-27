@@ -319,6 +319,8 @@ func _start_next_set() -> void:
 	input_line_edit.grab_focus()
 
 func _show_score_calculation(breakdown: Dictionary) -> void:
+	input_line_edit.editable = false
+	submit_button.disabled = true
 	for child in score_rows.get_children():
 		child.queue_free()
 	for row in breakdown.get("rows", []):
@@ -333,6 +335,8 @@ func _confirm_score() -> void:
 		return
 	typing_game.confirm_score()
 	score_calculation.visible = false
+	input_line_edit.editable = true
+	submit_button.disabled = false
 	_update_prompt_view()
 	_update_hud()
 	input_line_edit.grab_focus()
