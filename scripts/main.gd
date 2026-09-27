@@ -183,7 +183,10 @@ func _handle_input_change(normalized: String) -> void:
 		_submit_current_answer()
 
 func _on_input_submitted(_new_text: String) -> void:
-	_submit_current_answer()
+	if typing_game.state.is_calculating_score:
+		_confirm_score()
+	else:
+		_submit_current_answer()
 	_ensure_input_focus()
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -26,7 +26,7 @@ func _init() -> void:
 	var paused_time: float = main.remaining_time
 	main.typing_game.tick(1.0)
 	_assert(is_equal_approx(main.remaining_time, paused_time), "timer should pause during score calculation")
-	main._unhandled_input(_key_event(KEY_ENTER))
+	main.input_line_edit.text_submitted.emit(main.input_line_edit.text)
 	_assert(not main.score_calculation.visible, "Enter should close score calculation")
 	_assert(not main.typing_game.state.is_calculating_score, "Enter should confirm score calculation")
 	_assert(main.missed_count == 0, "Enter immediately after auto submission should not miss the next prompt")
