@@ -29,11 +29,14 @@ func _init() -> void:
 	_assert(main.score == score_before_invalid_input + 25, "miss-risk reward should apply to invalid input")
 	_assert(main.input_line_edit.text.is_empty(), "invalid input after a new prompt should not restore the previous answer")
 	_assert(main.effect_counts.get("miss", 0) == 1, "miss effect should play once")
-	main._play_effect("correct", "古い演出")
-	await create_timer(0.2).timeout
+	main._reset_effect()
+	main._play_effect("correct", "先行演出")
 	main._play_effect("streak", "新しい演出")
-	await create_timer(0.55).timeout
-	_assert(main.effect_label.text == "新しい演出", "an old effect tween should not clear a newer effect")
+	_assert(main.effect_label.text == "先行演出", "a queued effect should not replace the active effect")
+	await create_timer(0.75).timeout
+	_assert(main.effect_label.text == "新しい演出", "queued effects should play after the active effect")
+	await create_timer(0.75).timeout
+	_assert(main.effect_label.text.is_empty(), "queued effects should clear after playing")
 	main.start_game()
 	_assert(main.effect_label.text.is_empty(), "restarting should clear the effect text")
 	_assert(main.effect_label.modulate == Color.WHITE, "restarting should reset effect opacity")

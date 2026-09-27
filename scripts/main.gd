@@ -9,6 +9,7 @@ var suppressed_text := ""
 var last_valid_input := ""
 var ignore_empty_submit := false
 var effect_counts := {}
+var effect_queue: Array[String] = []
 var effect_tween: Tween
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
@@ -119,6 +120,8 @@ func start_game() -> void:
 func _reset_effect() -> void:
 	if effect_tween and effect_tween.is_valid():
 		effect_tween.kill()
+	effect_queue.clear()
+	effect_tween = null
 	effect_label.text = ""
 	effect_label.modulate = Color.WHITE
 	effect_label.scale = Vector2.ONE
@@ -399,17 +402,27 @@ func _apply_manual_input(value: String) -> void:
 
 func _play_effect(effect_name: String, text: String) -> void:
 	effect_counts[effect_name] = int(effect_counts.get(effect_name, 0)) + 1
+	effect_queue.append(text)
 	if effect_tween and effect_tween.is_valid():
-		effect_tween.kill()
-	effect_label.text = text
+		return
+	_show_next_effect()
+
+func _show_next_effect() -> void:
+	if effect_queue.is_empty():
+		effect_tween = null
+		return
+	effect_label.text = effect_queue.pop_front()
 	effect_label.modulate = Color.WHITE
 	effect_label.scale = Vector2.ONE
 	effect_tween = create_tween()
 	effect_tween.set_parallel(true)
 	effect_tween.tween_property(effect_label, "modulate:a", 0.0, 0.7)
 	effect_tween.tween_property(effect_label, "scale", Vector2(1.15, 1.15), 0.18)
-	effect_tween.chain().tween_callback(func() -> void:
-		effect_label.text = ""
-		effect_label.modulate.a = 1.0
-		effect_label.scale = Vector2.ONE
-	)
+	effect_tween.chain().tween_callback(_finish_effect)
+
+func _finish_effect() -> void:
+	effect_label.text = ""
+	effect_label.modulate = Color.WHITE
+	effect_label.scale = Vector2.ONE
+	effect_tween = null
+	_show_next_effect()
