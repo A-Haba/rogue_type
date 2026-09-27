@@ -50,6 +50,27 @@ layout_mode = 2
 autowrap_mode = 3
 text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。30秒×4セットで、セット間に報酬を選べます。"
 
+[node name="GameHeader" type="HBoxContainer" parent="Content/Root"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="StageLabel" type="Label" parent="Content/Root/GameHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "STAGE 1/4"
+
+[node name="StateLabel" type="Label" parent="Content/Root/GameHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "通常ステージ"
+
+[node name="RewardEffectLabel" type="Label" parent="Content/Root/GameHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+horizontal_alignment = 2
+text = "報酬効果: なし"
+
 [node name="HUDPanel" type="PanelContainer" parent="Content/Root"]
 layout_mode = 2
 size_flags_vertical = 3

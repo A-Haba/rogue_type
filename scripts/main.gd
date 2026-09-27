@@ -22,6 +22,9 @@ var ignore_empty_submit := false
 @onready var submit_button: Button = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/SubmitButton
 @onready var restart_button: Button = $Content/Root/RestartButton
 @onready var reward_layer: RewardLayer = $RewardLayer
+@onready var stage_label: Label = $Content/Root/GameHeader/StageLabel
+@onready var state_label: Label = $Content/Root/GameHeader/StateLabel
+@onready var reward_effect_label: Label = $Content/Root/GameHeader/RewardEffectLabel
 
 var remaining_time: float:
 	get: return typing_game.state.remaining_time
@@ -140,8 +143,7 @@ func _on_input_changed(new_text: String) -> void:
 
 func _handle_input_change(normalized: String) -> void:
 	if not _is_valid_prefix(normalized):
-		missed_count += 1
-		streak = 0
+		typing_game.register_miss()
 		_set_input_text(last_valid_input, true)
 		_update_progress(last_valid_input)
 		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
@@ -259,6 +261,7 @@ func _select_reward(index: int) -> void:
 		return
 	reward_layer.confirm_selection(reward_name)
 	feedback_label.text = "%sを獲得！ Enter / Spaceで次のセットを開始します。" % reward_name
+	_update_hud()
 
 func _start_next_set() -> void:
 	if not waiting_for_next_set:
@@ -273,12 +276,25 @@ func _start_next_set() -> void:
 	input_line_edit.grab_focus()
 
 func _update_hud() -> void:
-	time_label.text = "セット %d/%d%s  残り時間: %.1f 秒" % [current_set, TOTAL_SETS, "  中ボス" if typing_game.is_boss_set() else "", remaining_time]
+	var stage_type := "中ボス" if typing_game.is_boss_set() else "通常ステージ"
+	if game_result == "clear":
+		stage_type = "クリア"
+	elif game_result == "failed":
+		stage_type = "失敗・再挑戦"
+	stage_label.text = "STAGE %d/%d  目標 %d" % [current_set, TOTAL_SETS, target_score]
+	state_label.text = stage_type
+	reward_effect_label.text = "報酬効果: %s" % _reward_effect_text()
+	time_label.text = "残り時間  %.1f 秒" % remaining_time
 	score_label.text = "スコア: %d  正答: %d  ミス: %d" % [score, solved_count, missed_count]
 	streak_label.text = "連続正解: %d  正確さ: %d%%" % [streak, _accuracy_percent()]
 	var category := String(current_prompt.get("category", "ことば"))
 	var difficulty := int(current_prompt.get("difficulty", 2))
 	category_label.text = "カテゴリ: %s  種類: %s  文節数: %d  難易度: %d  / 目標: %d  セット獲得: %d  状態: %s" % [category, current_prompt.get("prompt_type", "単語"), int(current_prompt.get("expected_clauses", 1)), difficulty, target_score, typing_game.set_score(), _stage_status_text()]
+
+func _reward_effect_text() -> String:
+	if selected_rewards.is_empty():
+		return "なし"
+	return _reward_history_text()
 
 func _update_progress(current_text: String) -> void:
 	var expected := typing_game.primary_answer()

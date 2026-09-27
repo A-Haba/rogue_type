@@ -11,6 +11,9 @@ func _init() -> void:
 	await process_frame
 	_assert(main.is_playing, "game should start in GUI mode")
 	_assert(main.current_set == 1, "game should start at set 1")
+	_assert(main.stage_label.text.contains("STAGE 1/4"), "stage progress should be visible")
+	_assert(main.reward_effect_label.text == "報酬効果: なし", "reward effect should be visible")
+	_assert(main.state_label.text == "通常ステージ", "normal stage state should be visible")
 	main.current_prompt = {"kana": "し", "romaji": "shi"}
 	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
 	main.solved_count = 0
@@ -19,7 +22,10 @@ func _init() -> void:
 	_assert(main.input_line_edit.text.is_empty(), "input should clear after automatic submission")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.missed_count == 0, "Enter immediately after auto submission should not miss the next prompt")
+	main.selected_rewards.append(GameConfig.MISS_RISK_REWARD)
+	var score_before_invalid_input: int = main.score
 	main._on_input_changed("x")
+	_assert(main.score == score_before_invalid_input + 25, "miss-risk reward should apply to invalid input")
 	_assert(main.input_line_edit.text.is_empty(), "invalid input after a new prompt should not restore the previous answer")
 	main.start_game()
 	main.typing_game.state.target_score = 500
@@ -33,13 +39,16 @@ func _init() -> void:
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
+	_assert(main.state_label.text == "通常ステージ", "intermediate set should remain playable state")
 	_select_reward(main, "制限時間＋5秒")
+	_assert(main.reward_effect_label.text.contains("制限時間＋5秒"), "reward effect should update after selection")
 	_assert(main.waiting_for_next_set, "reward selection should wait for input")
 	_assert(not main.is_playing, "next set should not start before input")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
+	_assert(main.state_label.text == "中ボス", "boss stage state should be visible")
 	_select_reward(main, "中ボス報酬")
 	_assert(main._reward_stack_count("中ボス報酬") == 1, "boss reward should be selectable on a boss set")
 	main._unhandled_input(_key_event(KEY_ENTER))
@@ -47,10 +56,14 @@ func _init() -> void:
 	main.typing_game.state.target_score = 0
 	main._finish_game()
 	_select_reward(main, "制限時間＋5秒")
+	_assert(main.reward_effect_label.text.contains("制限時間＋5秒×2"), "stacked reward effect should update immediately")
 	_assert(main._reward_stack_count("制限時間＋5秒") == 2, "time reward should be selected twice")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
+	main.typing_game.state.target_score = 0
+	main._finish_game()
+	_assert(main.state_label.text == "クリア", "all cleared sets should show the final clear state")
 	main.queue_free()
 	await process_frame
 	timed_out = true
