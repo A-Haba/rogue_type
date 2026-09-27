@@ -25,6 +25,9 @@ var effect_tween: Tween
 @onready var submit_button: Button = $Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow/SubmitButton
 @onready var restart_button: Button = $Content/Root/RestartButton
 @onready var reward_layer: RewardLayer = $RewardLayer
+@onready var stage_label: Label = $Content/Root/GameHeader/StageLabel
+@onready var state_label: Label = $Content/Root/GameHeader/StateLabel
+@onready var reward_effect_label: Label = $Content/Root/GameHeader/RewardEffectLabel
 
 var remaining_time: float:
 	get: return typing_game.state.remaining_time
@@ -85,7 +88,7 @@ func _ready() -> void:
 	input_line_edit.text_changed.connect(_on_input_changed)
 	input_line_edit.text_submitted.connect(_on_input_submitted)
 	submit_button.pressed.connect(_submit_current_answer)
-	restart_button.pressed.connect(start_game)
+	restart_button.pressed.connect(_restart_or_retry)
 	reward_layer.reward_selected.connect(_select_reward)
 	start_game()
 
@@ -103,7 +106,10 @@ func start_game() -> void:
 		effect_tween.kill()
 	effect_counts.clear()
 	effect_label.text = ""
+	effect_label.modulate = Color.WHITE
+	effect_label.scale = Vector2.ONE
 	reward_layer.overlay.visible = false
+	restart_button.text = "もう一度遊ぶ"
 	input_line_edit.editable = true
 	submit_button.disabled = false
 	feedback_label.text = "ローマ字で入力してください。"
@@ -126,7 +132,7 @@ func _update_prompt_view() -> void:
 	romaji_hint_label.text = "お手本: %s" % current_prompt["romaji"]
 	var category := String(current_prompt.get("category", "ことば"))
 	var difficulty := int(current_prompt.get("difficulty", 2))
-	category_label.text = "カテゴリ: %s  難易度: %d  / 目標: %d" % [category, difficulty, target_score]
+	category_label.text = "カテゴリ: %s  種類: %s  文節数: %d  難易度: %d  / 目標: %d" % [category, current_prompt.get("prompt_type", "単語"), int(current_prompt.get("expected_clauses", 1)), difficulty, target_score]
 	_update_progress("")
 
 func _on_input_changed(new_text: String) -> void:
@@ -146,11 +152,11 @@ func _on_input_changed(new_text: String) -> void:
 
 func _handle_input_change(normalized: String) -> void:
 	if not _is_valid_prefix(normalized):
-		missed_count += 1
-		streak = 0
+		typing_game.register_miss()
 		_set_input_text(last_valid_input, true)
 		_update_progress(last_valid_input)
 		feedback_label.text = "ミス！ このお題ではその入力は受け付けません。"
+		_play_feedback(false)
 		_play_effect("miss", "MISS")
 		_update_hud()
 		return
@@ -203,19 +209,17 @@ func _submit_current_answer() -> void:
 	if not is_playing or current_prompt.is_empty():
 		return
 	var expected := typing_game.primary_answer()
-	var result := typing_game.submit_answer(
-		input_line_edit.text,
-		typing_game.state.reward_stack_count(GameConfig.BASE_SCORE_REWARD),
-		typing_game.state.reward_stack_count(GameConfig.COMBO_REWARD)
-	)
+	var result := typing_game.submit_answer(input_line_edit.text)
 	if result["empty"]:
 		if ignore_empty_submit:
 			ignore_empty_submit = false
 			return
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
+		_play_feedback(false)
 		_play_effect("miss", "MISS")
 	elif result["correct"]:
 		feedback_label.text = "正解！ 次のお題へ。"
+		_play_feedback(true)
 		_play_effect("correct", "正解！")
 		if streak >= 2:
 			_play_effect("streak", "%d連続正解！" % streak)
@@ -225,6 +229,7 @@ func _submit_current_answer() -> void:
 		_update_prompt_view()
 	else:
 		feedback_label.text = "ミス！ 正解は %s です。" % expected
+		_play_feedback(false)
 		_play_effect("miss", "MISS")
 	_update_progress(input_line_edit.text if not result["correct"] else "")
 	_update_hud()
@@ -233,23 +238,39 @@ func _submit_current_answer() -> void:
 func _finish_game() -> void:
 	if not is_playing:
 		return
-	typing_game.finish_set()
-	typing_game.clear_set()
+	typing_game.resolve_timeout()
 	_play_effect("stage_clear" if typing_game.state.last_set_cleared else "stage_failed", "STAGE CLEAR!" if typing_game.state.last_set_cleared else "STAGE FAILED")
-	if typing_game.is_boss_set():
+	if typing_game.is_boss_set() and typing_game.state.last_set_cleared:
 		_play_effect("boss_defeat", "中ボス撃破！")
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
-	if current_set < TOTAL_SETS:
+	if not typing_game.state.last_set_cleared and current_set < TOTAL_SETS:
+		restart_button.text = "このステージを再挑戦"
+		feedback_label.text = "目標未達成…「このステージを再挑戦」でやり直せます。"
+	elif current_set < TOTAL_SETS:
 		reward_layer.show_selection(current_set, selected_rewards, Callable(self, "_can_select_reward"))
 		feedback_label.text = "報酬を選択してください。"
 	else:
 		game_result = "clear" if typing_game.all_sets_cleared else "failed"
 		if game_result == "clear":
 			_play_effect("game_clear", "全ステージクリア！")
-		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
+		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…「もう一度遊ぶ」で再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
+
+func _restart_or_retry() -> void:
+	if typing_game.state.retry_available:
+		typing_game.retry_stage()
+		input_line_edit.editable = true
+		submit_button.disabled = false
+		last_valid_input = ""
+		ignore_empty_submit = false
+		input_line_edit.clear()
+		_update_prompt_view()
+		_update_hud()
+		input_line_edit.grab_focus()
+	else:
+		start_game()
 
 func _select_reward(index: int) -> void:
 	if is_playing or waiting_for_next_set:
@@ -261,6 +282,7 @@ func _select_reward(index: int) -> void:
 	reward_layer.confirm_selection(reward_name)
 	feedback_label.text = "%sを獲得！ Enter / Spaceで次のセットを開始します。" % reward_name
 	_play_effect("reward", "報酬獲得！")
+	_update_hud()
 
 func _start_next_set() -> void:
 	if not waiting_for_next_set:
@@ -275,12 +297,25 @@ func _start_next_set() -> void:
 	input_line_edit.grab_focus()
 
 func _update_hud() -> void:
-	time_label.text = "セット %d/%d%s  残り時間: %.1f 秒" % [current_set, TOTAL_SETS, "  中ボス" if typing_game.is_boss_set() else "", remaining_time]
+	var stage_type := "中ボス" if typing_game.is_boss_set() else "通常ステージ"
+	if game_result == "clear":
+		stage_type = "クリア"
+	elif game_result == "failed":
+		stage_type = "失敗・再挑戦"
+	stage_label.text = "STAGE %d/%d  目標 %d" % [current_set, TOTAL_SETS, target_score]
+	state_label.text = stage_type
+	reward_effect_label.text = "報酬効果: %s" % _reward_effect_text()
+	time_label.text = "残り時間  %.1f 秒" % remaining_time
 	score_label.text = "スコア: %d  正答: %d  ミス: %d" % [score, solved_count, missed_count]
 	streak_label.text = "連続正解: %d  正確さ: %d%%" % [streak, _accuracy_percent()]
 	var category := String(current_prompt.get("category", "ことば"))
 	var difficulty := int(current_prompt.get("difficulty", 2))
-	category_label.text = "カテゴリ: %s  難易度: %d  / 目標: %d  セット獲得: %d" % [category, difficulty, target_score, typing_game.set_score()]
+	category_label.text = "カテゴリ: %s  種類: %s  文節数: %d  難易度: %d  / 目標: %d  セット獲得: %d  状態: %s" % [category, current_prompt.get("prompt_type", "単語"), int(current_prompt.get("expected_clauses", 1)), difficulty, target_score, typing_game.set_score(), _stage_status_text()]
+
+func _reward_effect_text() -> String:
+	if selected_rewards.is_empty():
+		return "なし"
+	return _reward_history_text()
 
 func _update_progress(current_text: String) -> void:
 	var expected := typing_game.primary_answer()
@@ -309,6 +344,18 @@ func _accuracy_percent() -> int:
 func _bbcode_escape(value: String) -> String:
 	return value.replace("[", "\\[").replace("]", "\\]")
 
+func _stage_status_text() -> String:
+	match typing_game.state.stage_status:
+		"cleared": return "突破"
+		"failed": return "未達"
+		_: return "挑戦中"
+
+func _play_feedback(correct: bool) -> void:
+	var color := Color("#34d399") if correct else Color("#f87171")
+	feedback_label.modulate = color
+	var tween := create_tween()
+	tween.tween_property(feedback_label, "modulate", Color.WHITE, 0.35)
+
 func _is_correct_answer(answer: String) -> bool:
 	return typing_game.is_correct_answer(answer)
 
@@ -321,8 +368,8 @@ func _accepted_answers_for_prompt(prompt: Dictionary) -> Array[String]:
 func _reward_stack_count(reward_name: String) -> int:
 	return typing_game.state.reward_stack_count(reward_name)
 
-func _can_select_reward(reward_name: String) -> bool:
-	return typing_game.state.can_select_reward(reward_name)
+func _can_select_reward(reward_name: String, set_number: int = 1, boss_sets: Array = GameConfig.BOSS_SETS) -> bool:
+	return typing_game.state.can_select_reward(reward_name, set_number, boss_sets)
 
 func _reward_history_text() -> String:
 	return GameState.reward_history_text(selected_rewards)
@@ -348,8 +395,11 @@ func _apply_manual_input(value: String) -> void:
 
 func _play_effect(effect_name: String, text: String) -> void:
 	effect_counts[effect_name] = int(effect_counts.get(effect_name, 0)) + 1
+	if effect_tween and effect_tween.is_valid():
+		effect_tween.kill()
 	effect_label.text = text
 	effect_label.modulate = Color.WHITE
+	effect_label.scale = Vector2.ONE
 	effect_tween = create_tween()
 	effect_tween.set_parallel(true)
 	effect_tween.tween_property(effect_label, "modulate:a", 0.0, 0.7)
