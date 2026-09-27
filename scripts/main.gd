@@ -11,6 +11,7 @@ var ignore_empty_submit := false
 var effect_counts := {}
 var effect_queue: Array[String] = []
 var effect_tween: Tween
+var score_tween: Tween
 
 @onready var time_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/TimeLabel
 @onready var score_label: Label = $Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow/ScoreLabel
@@ -108,6 +109,8 @@ func _process(delta: float) -> void:
 
 func start_game() -> void:
 	typing_game.start()
+	if score_tween and score_tween.is_valid():
+		score_tween.kill()
 	score_calculation.visible = false
 	_reset_effect()
 	effect_counts.clear()
@@ -319,6 +322,8 @@ func _start_next_set() -> void:
 	input_line_edit.grab_focus()
 
 func _show_score_calculation(breakdown: Dictionary) -> void:
+	if score_tween and score_tween.is_valid():
+		score_tween.kill()
 	input_line_edit.editable = false
 	submit_button.disabled = true
 	for child in score_rows.get_children():
@@ -326,15 +331,27 @@ func _show_score_calculation(breakdown: Dictionary) -> void:
 	for row in breakdown.get("rows", []):
 		var line := Label.new()
 		line.text = "%s　%s = %+d" % [row["label"], row["formula"], int(row["points"])]
+		line.modulate.a = 0.0
 		score_rows.add_child(line)
 	score_total_label.text = "このお題の得点　%+d" % int(breakdown.get("total", 0))
+	score_total_label.modulate.a = 0.0
 	score_calculation.visible = true
+	score_tween = create_tween()
+	score_tween.set_parallel(false)
+	for line in score_rows.get_children():
+		score_tween.tween_interval(0.18)
+		score_tween.tween_property(line, "modulate:a", 1.0, 0.2)
+	score_tween.tween_interval(0.18)
+	score_tween.tween_property(score_total_label, "modulate:a", 1.0, 0.25)
 
 func _confirm_score() -> void:
 	if not typing_game.state.is_calculating_score:
 		return
 	typing_game.confirm_score()
+	if score_tween and score_tween.is_valid():
+		score_tween.kill()
 	score_calculation.visible = false
+	score_total_label.modulate.a = 1.0
 	input_line_edit.editable = true
 	submit_button.disabled = false
 	_update_prompt_view()
