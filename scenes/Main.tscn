@@ -1,8 +1,17 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_script"]
 [ext_resource type="Theme" path="res://theme/app_theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://scripts/ui/reward_layer.gd" id="3_reward_layer"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_input_underline"]
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.82, 0.87, 0.95, 1)
+border_width_bottom = 2
+content_margin_left = 0.0
+content_margin_top = 8.0
+content_margin_right = 0.0
+content_margin_bottom = 4.0
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -40,17 +49,20 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="TitleLabel" type="Label" parent="Content/Root"]
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.952941, 0.972549, 0.996078, 1)
 theme_override_font_sizes/font_size = 42
 text = "Rogue Type プロトタイプ"
 
 [node name="HelpLabel" type="Label" parent="Content/Root"]
+visible = false
 layout_mode = 2
 autowrap_mode = 3
 text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。30秒×4セットで、セット間に報酬を選べます。"
 
 [node name="GameHeader" type="HBoxContainer" parent="Content/Root"]
+visible = false
 layout_mode = 2
 theme_override_constants/separation = 18
 
@@ -101,6 +113,7 @@ size_flags_horizontal = 3
 text = "スコア: 0  正答: 0  ミス: 0"
 
 [node name="StreakLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow"]
+visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 2
@@ -112,6 +125,7 @@ theme_override_font_sizes/font_size = 20
 text = "お題"
 
 [node name="CategoryLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+visible = false
 layout_mode = 2
 text = "目標スコア: 500  セット獲得: 0"
 
@@ -122,10 +136,12 @@ theme_override_font_sizes/font_size = 56
 text = "ねこ"
 
 [node name="MeaningLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+visible = false
 layout_mode = 2
 text = "意味: 猫"
 
 [node name="RomajiHintLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+visible = false
 layout_mode = 2
 text = "お手本: neko"
 
@@ -144,10 +160,12 @@ theme_override_constants/separation = 12
 [node name="InputLineEdit" type="LineEdit" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "ここにローマ字を入力"
-clear_button_enabled = true
+theme_override_styles/normal = SubResource("StyleBoxFlat_input_underline")
+theme_override_styles/focus = SubResource("StyleBoxFlat_input_underline")
+placeholder_text = ""
 
 [node name="SubmitButton" type="Button" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow"]
+visible = false
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 text = "送信"

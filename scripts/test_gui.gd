@@ -12,7 +12,10 @@ func _init() -> void:
 	_assert(main.is_playing, "game should start in GUI mode")
 	_assert(main.current_set == 1, "game should start at set 1")
 	_assert(main.stage_label.text.contains("STAGE 1/4"), "stage progress should be visible")
-	_assert(main.reward_effect_label.text == "報酬効果: なし", "reward effect should be visible")
+	_assert(not main.reward_effect_label.is_visible_in_tree(), "reward effects should be hidden during gameplay")
+	_assert(main.meaning_label.is_hidden() and main.romaji_hint_label.is_hidden(), "prompt details should be hidden")
+	_assert(main.submit_button.is_hidden(), "submit button should be hidden")
+	_assert(main.score_label.text == "スコア: 0 / %d" % main.target_score, "score and target should be visible")
 	_assert(main.state_label.text == "通常ステージ", "normal stage state should be visible")
 	main.current_prompt = {"kana": "し", "romaji": "shi"}
 	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)

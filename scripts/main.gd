@@ -371,7 +371,7 @@ func _update_hud() -> void:
 	state_label.text = stage_type
 	reward_effect_label.text = "報酬効果: %s" % _reward_effect_text()
 	time_label.text = "残り時間  %.1f 秒" % remaining_time
-	score_label.text = "スコア: %d  正答: %d  ミス: %d" % [score, solved_count, missed_count]
+	score_label.text = "スコア: %d / %d" % [score, target_score]
 	streak_label.text = "連続正解: %d  正確さ: %d%%" % [streak, _accuracy_percent()]
 	var category := String(current_prompt.get("category", "ことば"))
 	var difficulty := int(current_prompt.get("difficulty", 2))
