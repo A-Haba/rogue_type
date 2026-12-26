@@ -24,7 +24,7 @@ func _init() -> void:
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and not main.title_screen.visible, "Enter should start the game")
 	_assert(main.current_set == 1, "game should start at set 1")
-	_assert(main.stage_label.text.contains("STAGE 1/4"), "stage progress should be visible")
+	_assert(main.stage_label.text.contains("STAGE 1/8"), "stage progress should be visible")
 	_assert(main.reward_effect_label.text == "報酬効果: なし", "reward effect should be visible")
 	_assert(main.stage_label.text.contains("通常ステージ"), "normal stage state should be visible")
 	await process_frame
@@ -115,6 +115,15 @@ func _init() -> void:
 	main.typing_game.state.target_score = 100
 	main._finish_game()
 	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
+	_press(main, KEY_R)
+	_assert(main.reward_overlay.visible and main._reward_stack_count(GameConfig.TIME_REWARD) == 0, "R should reselect the last reward")
+	_offer_reward(main, GameConfig.TIME_REWARD)
+	_press(main, KEY_1)
+	_assert(main.dialog.title_label.text.contains("RETRY STAGE 2"), "reselecting should lead back to the same stage")
+	_press(main, KEY_ENTER)
+	_assert(main.is_playing and main.current_set == 2, "reselecting should retry the same stage")
+	main.typing_game.state.target_score = 100
+	main._finish_game()
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 2, "Enter should retry the failed set instead of restarting the game")
 	_assert(main._reward_stack_count(GameConfig.TIME_REWARD) == 1, "Enter retry should keep selected rewards")
@@ -134,14 +143,22 @@ func _init() -> void:
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
+	await _test_high_score_effects(main)
+	while main.current_set < main.TOTAL_SETS:
+		main.typing_game.state.target_score = 0
+		main._finish_game()
+		_press(main, KEY_1)
+		_press(main, KEY_ENTER)
+	_assert(main.is_playing and main.stage_label.text.contains("ラスボス"), "the last stage should be the final boss")
 	main.typing_game.state.target_score = 100000
 	main._finish_game()
 	_assert(main.dialog.primary_button.text.contains("このステージを再挑戦"), "failed final set should offer stage retry")
 	_assert(main.game_result == "failed", "failed final set should show the failed state")
 	_press(main, KEY_ENTER)
-	_assert(main.is_playing and main.current_set == 4, "Enter should retry the failed final set")
+	_assert(main.is_playing and main.current_set == main.TOTAL_SETS, "Enter should retry the failed final set")
 	_assert(main.game_result.is_empty(), "retrying the final set should clear the failed state")
-	main.score += 1234
+	main.typing_game.state.set_start_score = 0
+	main.score = 1234
 	main.typing_game.state.target_score = 0
 	main._finish_game()
 	_assert(main.game_result == "clear" and main.dialog.title_label.text.contains("全ステージクリア"), "all cleared sets should show the final result")
@@ -186,6 +203,32 @@ func _wait_effect_change(main: Variant, current_text: String) -> void:
 	var deadline := Time.get_ticks_msec() + 5000
 	while main.effect_label.text == current_text and Time.get_ticks_msec() < deadline:
 		await process_frame
+
+func _test_high_score_effects(main: Variant) -> void:
+	var rewards: Array[String] = []
+	for definition in GameConfig.REWARD_DEFINITIONS:
+		if definition["effect"] != "time":
+			rewards.append(definition["name"])
+	var original_rewards: Array[String] = main.selected_rewards.duplicate()
+	main.selected_rewards = rewards
+	main.typing_game.roll_chance = func() -> float: return 0.0
+	main.solved_count = main.typing_game.state.set_solved_count + 4
+	main.streak = 20
+	main.remaining_time = 5.0
+	main.current_prompt = {"kana": "じっしゃかいのことわざ", "romaji": "jisshakainokotowaza", "category": "ことわざ"}
+	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
+	main.typing_game.current_input = "jisshakainokotowaza"
+	main._submit_current_answer()
+	_assert(main.effect_counts.get("high_score", 0) == 0, "the high score effect should wait for the breakdown")
+	var deadline := Time.get_ticks_msec() + 5000
+	while main.effect_counts.get("high_score", 0) == 0 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_assert(main.effect_counts.get("high_score", 0) == 1 and main.effect_counts.get("chain", 0) == 1, "a high score with multipliers should play its effects")
+	_assert(main.burst.emitting, "a high score should play the burst")
+	_assert(Rect2(Vector2.ZERO, main.size).encloses(main.score_calculation.card.get_global_rect()), "the longest breakdown should fit in the window")
+	_press(main, KEY_ENTER)
+	_assert(main.effect_label.text.is_empty() and not main.burst.visible and main.screen_flash.color.a == 0.0, "confirming the score should stop its effects")
+	main.selected_rewards = original_rewards
 
 func _press(main: Variant, code: Key) -> void:
 	main._unhandled_input(_key_event(code))

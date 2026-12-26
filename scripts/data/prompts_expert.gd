@@ -1,0 +1,35 @@
+class_name PromptsExpert
+extends RefCounted
+
+const PROMPTS := [
+	{"kana": "こうくうかんせいかんのきんむひょう", "romaji": "koukuukanseikannokinmuhyou", "meaning": "航空管制官の勤務表", "category": "のりもの", "difficulty": 4},
+	{"kana": "よるのうみをわたるおおきなきゃくせん", "romaji": "yorunoumiwowataruookinakyakusen", "meaning": "夜の海を渡る大きな客船", "category": "のりもの", "difficulty": 4},
+	{"kana": "ちょうじゅうぎがにえがかれたかえる", "romaji": "choujuugiganiegakaretakaeru", "meaning": "鳥獣戯画に描かれた蛙", "category": "どうぶつ", "difficulty": 4},
+	{"kana": "みなみのしまのうみがめのさんらん", "romaji": "minaminoshimanoumigamenosanran", "meaning": "南の島の海亀の産卵", "category": "どうぶつ", "difficulty": 4},
+	{"kana": "こくりつはくぶつかんのとくべつてん", "romaji": "kokuritsuhakubutsukannotokubetsuten", "meaning": "国立博物館の特別展", "category": "ばしょ", "difficulty": 4},
+	{"kana": "だいがくのふるいけんきゅうとう", "romaji": "daigakunofuruikenkyuutou", "meaning": "大学の古い研究棟", "category": "ばしょ", "difficulty": 4},
+	{"kana": "しんりょくがまぶしいさんがくちたい", "romaji": "shinryokugamabushiisangakuchitai", "meaning": "新緑が眩しい山岳地帯", "category": "しぜん", "difficulty": 4},
+	{"kana": "ひょうががけずったけわしいたに", "romaji": "hyougagakezuttakewashiitani", "meaning": "氷河が削った険しい谷", "category": "しぜん", "difficulty": 4},
+	{"kana": "かいていかざんのふんかをかんそくする", "romaji": "kaiteikazannofunkawokansokusuru", "meaning": "海底火山の噴火を観測する", "category": "しぜん", "difficulty": 4},
+	{"kana": "じゅくせいさせたぎゅうにくのすてーき", "romaji": "jukuseisasetagyuunikunosute-ki", "meaning": "熟成させた牛肉のステーキ", "category": "たべもの", "difficulty": 4},
+	{"kana": "じっくりにこんだびーふしちゅー", "romaji": "jikkurinikondabi-fushichu-", "meaning": "じっくり煮込んだビーフシチュー", "category": "たべもの", "difficulty": 4},
+	{"kana": "しゅんのさかなをつかったかいせんどん", "romaji": "shunnosakanawotsukattakaisendon", "meaning": "旬の魚を使った海鮮丼", "category": "たべもの", "difficulty": 4},
+	{"kana": "なつやすみのけいかくをかぞくでたてる", "romaji": "natsuyasuminokeikakuwokazokudetateru", "meaning": "夏休みの計画を家族で立てる", "category": "せいかつ", "difficulty": 4},
+	{"kana": "きゅうりょうびにちょきんをする", "romaji": "kyuuryoubinichokinwosuru", "meaning": "給料日に貯金をする", "category": "せいかつ", "difficulty": 4},
+	{"kana": "かいぎのぎじろくをきょうゆうする", "romaji": "kaiginogijirokuwokyouyuusuru", "meaning": "会議の議事録を共有する", "category": "せいかつ", "difficulty": 4},
+	{"kana": "ひっこしのだんぼーるをかたづける", "romaji": "hikkoshinodanbo-ruwokatazukeru", "meaning": "引っ越しの段ボールを片付ける", "category": "せいかつ", "difficulty": 4},
+	{"kana": "びじゅつかんでてんらんかいをみる", "romaji": "bijutsukandetenrankaiwomiru", "meaning": "美術館で展覧会を見る", "category": "せいかつ", "difficulty": 4},
+	{"kana": "じゅうでんきをわすれてりょこうにでる", "romaji": "juudenkiwowasureteryokounideru", "meaning": "充電器を忘れて旅行に出る", "category": "せいかつ", "difficulty": 4},
+	{"kana": "せんもんかのいけんにみみをかたむける", "romaji": "senmonkanoikennimimiwokatamukeru", "meaning": "専門家の意見に耳を傾ける", "category": "せいかつ", "difficulty": 4},
+	{"kana": "ゆうしょくのこんだてをかんがえる", "romaji": "yuushokunokondatewokangaeru", "meaning": "夕食の献立を考える", "category": "せいかつ", "difficulty": 4},
+	{"kana": "せんりのみちもいっぽから", "romaji": "senrinomichimoippokara", "meaning": "千里の道も一歩から", "category": "ことわざ", "difficulty": 4},
+	{"kana": "りんきおうへんにたいしょする", "romaji": "rinkiouhennitaishosuru", "meaning": "臨機応変に対処する", "category": "ことわざ", "difficulty": 4},
+	{"kana": "じゃくにくきょうしょくのせかい", "romaji": "jakunikukyoushokunosekai", "meaning": "弱肉強食の世界", "category": "ことわざ", "difficulty": 4},
+	{"kana": "じゅうにんといろのかんがえかた", "romaji": "juunintoironokangaekata", "meaning": "十人十色の考え方", "category": "ことわざ", "difficulty": 4},
+	{"kana": "しょしんわするべからず", "romaji": "shoshinwasurubekarazu", "meaning": "初心忘るべからず", "category": "ことわざ", "difficulty": 4},
+	{"kana": "てんはにぶつをあたえず", "romaji": "tenwanibutsuwoataezu", "meaning": "天は二物を与えず", "category": "ことわざ", "difficulty": 4},
+	{"kana": "こうかいさきにたたず", "romaji": "koukaisakinitatazu", "meaning": "後悔先に立たず", "category": "ことわざ", "difficulty": 4},
+	{"kana": "けいぞくはちからなり", "romaji": "keizokuwachikaranari", "meaning": "継続は力なり", "category": "ことわざ", "difficulty": 4},
+	{"kana": "ひつようははつめいのはは", "romaji": "hitsuyouwahatsumeinohaha", "meaning": "必要は発明の母", "category": "ことわざ", "difficulty": 4},
+	{"kana": "あくじせんりをはしる", "romaji": "akujisenriwohashiru", "meaning": "悪事千里を走る", "category": "ことわざ", "difficulty": 4}
+]

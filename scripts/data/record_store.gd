@@ -12,14 +12,18 @@ func _init(save_path: String = DEFAULT_PATH) -> void:
 	# 初回起動などで読み込めないときは、記録なしとして扱う。
 	config.load(path)
 
+# ステージ数が違うと得点の規模も変わるため、ベストスコアはステージ数ごとに分ける。
+func _score_section() -> String:
+	return "best_score_%d_stages" % GameConfig.TOTAL_SETS
+
 func best_score(difficulty_id: String) -> int:
-	return int(config.get_value("best_score", difficulty_id, 0))
+	return int(config.get_value(_score_section(), difficulty_id, 0))
 
 # ベストスコアを更新したときだけ保存し、trueを返す。
 func submit_score(difficulty_id: String, score: int) -> bool:
 	if score <= best_score(difficulty_id):
 		return false
-	config.set_value("best_score", difficulty_id, score)
+	config.set_value(_score_section(), difficulty_id, score)
 	_save()
 	return true
 

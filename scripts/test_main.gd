@@ -30,7 +30,7 @@ func _init() -> void:
 	_assert(not typing_game.state.is_calculating_score, "score confirmation should leave calculation")
 	_assert(typing_game.state.score == 100, "score should be applied after confirmation")
 	_assert(main.ROUND_TIME == 30.0, "each set should last 30 seconds")
-	_assert(main.TOTAL_SETS == 4, "the game should have four sets")
+	_assert(main.TOTAL_SETS == 8 and GameConfig.STAGE_DEFINITIONS.size() == 8, "the game should have eight sets")
 	main.selected_rewards = ["基礎スコア加算", "基礎スコア加算", "ノーミス時のスコア加算"]
 	_assert(main._reward_stack_count("基礎スコア加算") == 2, "reward stack count should include duplicates")
 	_assert(main._reward_history_text() == "基礎スコア加算×2, ノーミス時のスコア加算", "reward history should summarize duplicates")
@@ -45,15 +45,17 @@ func _init() -> void:
 	typing_game.current_answers = ["shi"]
 	var score_before := typing_game.state.score
 	typing_game.submit_answer("shi")
-	_assert(int(typing_game.state.pending_score["total"]) >= 125, "score multiplier should affect correct answers")
+	_assert(int(typing_game.state.pending_score["total"]) >= 140, "score multiplier should affect correct answers")
 	typing_game.confirm_score()
-	_assert(typing_game.state.score - score_before >= 125, "confirmed multiplied score should be applied")
+	_assert(typing_game.state.score - score_before >= 140, "confirmed multiplied score should be applied")
 	var state := GameState.new()
 	_assert(state.stage_status == "playing", "new state should start in playing status")
 	_assert(PromptDefinitions.for_set(1).size() > 0, "set prompt pool should not be empty")
 	_assert(PromptDefinitions.for_set(1).all(func(prompt): return prompt["difficulty"] == 1), "set 1 should only expose easy prompts")
-	_assert(PromptDefinitions.for_set(4).size() == 60, "final set should expose medium and hard prompts")
-	_assert(PromptDefinitions.for_set(4).all(func(prompt): return prompt["difficulty"] >= 2), "final set should not expose easy prompts")
+	_assert(PromptDefinitions.for_set(8).size() == 90, "final set should expose hard and expert prompts")
+	_assert(PromptDefinitions.for_set(8).all(func(prompt): return prompt["difficulty"] >= 3), "final set should not expose easy prompts")
+	for set_number in range(2, GameConfig.TOTAL_SETS + 1):
+		_assert(GameConfig.target_score(set_number, "easy") > GameConfig.target_score(set_number - 1, "easy"), "targets should keep rising")
 	_assert(GameConfig.REWARD_DEFINITIONS[0].has("description"), "rewards should expose descriptions")
 	typing_game.state.target_score = 0
 	typing_game.state.is_playing = true
@@ -92,6 +94,7 @@ func _init() -> void:
 	for prompt in PromptDefinitions.PROMPTS:
 		var kana := String(prompt["kana"])
 		_assert(not retry_game.rules.reading_for_romaji(kana, String(prompt["romaji"])).is_empty(), "romaji should match kana: %s" % kana)
+		_assert(retry_game.rules.accepted_answers_for_prompt(prompt).size() <= 1300, "input variants should stay small enough to judge quickly: %s" % kana)
 		_assert(PromptDefinitions.PROMPTS.filter(func(other): return other["kana"] == kana).size() == 1, "prompts should be unique: %s" % kana)
 	_test_romaji_variants()
 	_test_input_and_timer()
@@ -99,6 +102,9 @@ func _init() -> void:
 	_test_retry_statistics()
 	_test_prompt_order()
 	_test_reward_choices()
+	_test_multipliers()
+	_test_new_bonuses()
+	_test_reward_reselection()
 	_test_difficulty_and_rank()
 	_test_records()
 	typing_game.state.target_score = 500
@@ -112,8 +118,8 @@ func _init() -> void:
 	typing_game.finish_set()
 	typing_game.clear_set()
 	_assert(not typing_game.all_sets_cleared, "successful retry before the final set should not globally clear")
-	typing_game.set_results[2] = true
-	typing_game.set_results[3] = true
+	for set_number in range(2, GameConfig.TOTAL_SETS):
+		typing_game.set_results[set_number] = true
 	typing_game.state.current_set = GameConfig.TOTAL_SETS
 	typing_game.state.is_playing = true
 	typing_game.state.target_score = 0
@@ -148,6 +154,7 @@ func _test_romaji_variants() -> void:
 	var answers := rules.accepted_answers_for_prompt({"kana": "しっぱいはせいこうのもと", "romaji": "shippaiwaseikounomoto"})
 	_assert(answers.has("sippaiwaseikounomoto"), "particle wa should combine with other input variants")
 	_assert(answers.has("sippaihaseikounomoto"), "particle ha should stay accepted")
+	_assert(rules.accepted_answers_for_prompt({"kana": "たびはみちづれよはなさけ", "romaji": "tabiwamichizureyowanasake"}).has("tabihamichizureyowanasake"), "each particle should accept ha or wa on its own")
 	_assert(not rules.accepted_answers_for_prompt({"kana": "はな", "romaji": "hana"}).has("wana"), "a normal ha should not be typed as wa")
 	_assert(rules.accepted_answers_for_prompt({"kana": "らーめん", "romaji": "ra-men"}).has("ra-menn"), "long vowels should be typed with a hyphen")
 	var after_double_n := rules.reference_answer("asagohannwo", {"romaji": "asagohanwotabetegakkouheiku"}, rules.accepted_answers_for_prompt({"kana": "あさごはんをたべてがっこうへいく", "romaji": "asagohanwotabetegakkouheiku"}))
@@ -183,7 +190,7 @@ func _test_bonuses() -> void:
 	_assert(_total_for(_game_with_prompt("さくら", "sakura")) == 100, "short prompts should not get a length bonus")
 	_assert(_total_for(_game_with_prompt("くじらくじ", "kujirakuji")) == 130, "long prompts should get a length bonus")
 	_assert(_total_for(_game_with_prompt("くじらくじ", "kujirakuji", [GameConfig.LENGTH_REWARD])) == 150, "length reward should raise the length bonus")
-	_assert(_total_for(_game_with_prompt("ねこ", "neko", [GameConfig.NO_MISS_BOOST_REWARD])) == 140, "no-miss boost should apply before any miss")
+	_assert(_total_for(_game_with_prompt("ねこ", "neko", [GameConfig.NO_MISS_BOOST_REWARD])) == 150, "no-miss boost should apply before any miss")
 	var missed := _game_with_prompt("ねこ", "neko", [GameConfig.NO_MISS_BOOST_REWARD])
 	missed.register_miss()
 	_assert(_total_for(missed) == 100, "no-miss boost should stop after a miss")
@@ -214,7 +221,88 @@ func _test_bonuses() -> void:
 	_total_for(no_miss)
 	no_miss.confirm_score()
 	no_miss.finish_set()
-	_assert(no_miss.state.score == 400 and no_miss.state.last_no_miss_bonus == 300, "no-miss reward should be added at the end of the set")
+	_assert(no_miss.state.score == 130 and no_miss.state.last_no_miss_bonus == 30, "no-miss reward should be added at the end of the set")
+
+func _factors(game: TypingGame) -> Dictionary:
+	game.submit_answer(game.primary_answer())
+	var factors := {}
+	for row in game.state.pending_score["rows"]:
+		if row.has("factor"):
+			factors[row["label"]] = row["factor"]
+	return factors
+
+func _test_multipliers() -> void:
+	var combined := _game_with_prompt("ねこ", "neko", [GameConfig.SCORE_MULTIPLIER_REWARD, GameConfig.PERFECT_REWARD, GameConfig.BOSS_MULTIPLIER_REWARD])
+	_assert(_total_for(combined) == int(round(100 * 1.4 * 1.75 * 1.5)), "different multipliers should multiply each other")
+	_assert(combined.state.pending_score["chain"] == 3, "every active multiplier should count as a chain")
+	var missed := _game_with_prompt("ねこ", "neko", [GameConfig.PERFECT_REWARD])
+	missed.register_miss()
+	_assert(_total_for(missed) == 100, "perfect multiplier should need a prompt without misses")
+	var resonance := _game_with_prompt("ねこ", "neko", [GameConfig.SCORE_MULTIPLIER_REWARD, GameConfig.PERFECT_REWARD, GameConfig.RESONANCE_REWARD])
+	_assert(is_equal_approx(_factors(resonance)["共鳴"], 1.5), "resonance should grow with the number of active multipliers")
+	_assert(_total_for(_game_with_prompt("ねこ", "neko", [GameConfig.RESONANCE_REWARD])) == 100, "resonance alone should do nothing")
+	var streak := _game_with_prompt("ねこ", "neko", [GameConfig.STREAK_MULTIPLIER_REWARD])
+	streak.state.streak = 50
+	_assert(is_equal_approx(_factors(streak)["連鎖倍率"], 2.0), "streak multiplier should be limited")
+	for case in [[2.0, true], [2.01, false]]:
+		var speed := _game_with_prompt("ねこ", "neko", [GameConfig.SPEED_REWARD])
+		speed.state.prompt_time = case[0]
+		_assert(_factors(speed).has("速打ちの心得") == case[1], "speed multiplier should follow the threshold of the difficulty")
+	var opening := _game_with_prompt("ねこ", "neko", [GameConfig.OPENING_REWARD, GameConfig.RUSH_REWARD])
+	for index in 10:
+		var factors := _factors(opening)
+		_assert(factors.has("先制攻撃") == (index == 0), "opening multiplier should apply only to the first answer of a stage")
+		_assert(factors.has("五連撃") == (index % 5 == 4), "rush multiplier should apply to every fifth answer of a stage")
+		opening.confirm_score()
+	opening.start_next_set()
+	_assert(_factors(opening).has("先制攻撃"), "opening multiplier should be available again on the next stage")
+	var critical := _game_with_prompt("ねこ", "neko", [GameConfig.CRITICAL_REWARD])
+	critical.roll_chance = func() -> float: return 0.24
+	_assert(_total_for(critical) == 200, "a critical hit should double the score")
+	critical = _game_with_prompt("ねこ", "neko", [GameConfig.CRITICAL_REWARD, GameConfig.CRITICAL_POWER_REWARD])
+	critical.roll_chance = func() -> float: return 0.24
+	_assert(_total_for(critical) == 300, "critical power should raise the critical multiplier")
+	critical = _game_with_prompt("ねこ", "neko", [GameConfig.CRITICAL_REWARD])
+	critical.roll_chance = func() -> float: return 0.25
+	_assert(_total_for(critical) == 100, "a failed roll should not be a critical hit")
+	var proverb := _game_with_prompt("ねこ", "neko", [GameConfig.PROVERB_REWARD])
+	proverb.current_prompt["category"] = "せいかつ"
+	_assert(_factors(proverb).is_empty(), "category multiplier should not apply to other categories")
+	proverb.confirm_score()
+	_set_prompt(proverb, "ねこ", "neko")
+	proverb.current_prompt["category"] = "ことわざ"
+	_assert(_factors(proverb).size() == 1, "category multiplier should apply to its category")
+	_assert(GameConfig.score_tier(499).is_empty() and GameConfig.score_tier(500)["level"] == 1 and GameConfig.score_tier(1000000)["level"] == 4, "score tiers should follow the points")
+
+func _test_new_bonuses() -> void:
+	_assert(_total_for(_game_with_prompt("でんぱ", "denpa", [GameConfig.VOICED_REWARD])) == 150, "voiced bonus should count both kinds of marks")
+	_assert(_total_for(_game_with_prompt("きっぷ", "kippu", [GameConfig.SMALL_KANA_REWARD])) == 150, "small kana bonus should count small characters")
+	_assert(_total_for(_game_with_prompt("ねこ", "neko", [GameConfig.COLLECTOR_REWARD, GameConfig.TIME_REWARD])) == 140, "collector should count every owned reward")
+	_assert(_total_for(_game_with_prompt("ねこ", "neko", [GameConfig.DOUBLE_BASE_REWARD, GameConfig.BASE_SCORE_REWARD])) == 280, "double base should include the flat bonus")
+	var keep := _game_with_prompt("ねこ", "neko", [GameConfig.STREAK_KEEP_REWARD])
+	keep.state.streak = 9
+	keep.register_miss()
+	_assert(keep.state.streak == 4, "half of the streak should remain after a miss")
+
+func _test_reward_reselection() -> void:
+	var game := TypingGame.new()
+	game.start()
+	game.finish_set()
+	game.clear_set()
+	_assert(not game.begin_reward_reselection(), "the first stage should have no reward to reselect")
+	game.retry_stage()
+	game.start_next_set()
+	game.state.selected_rewards = [GameConfig.TIME_REWARD]
+	_assert(not game.begin_reward_reselection(), "rewards should not be reselected while playing")
+	game.finish_set()
+	game.clear_set()
+	_assert(game.begin_reward_reselection(), "a failed stage should allow reselecting the last reward")
+	_assert(game.state.selected_rewards.is_empty(), "reselecting should give back the last reward")
+	_assert(game.roll_reward_choices().all(func(definition): return definition["pool"] == "normal"), "reselecting should offer the rewards of the previous stage")
+	_assert(game.add_reward(GameConfig.COMBO_REWARD), "a new reward should be selectable")
+	game.start_next_set()
+	_assert(game.state.current_set == 2 and game.state.is_playing and game.state.retry_count == 2, "reselecting should retry the same stage")
+	_assert(not game.state.is_reselecting_reward and game.state.selected_rewards == [GameConfig.COMBO_REWARD], "the new reward should replace the old one")
 
 func _test_retry_statistics() -> void:
 	var game := _game_with_prompt("ねこ", "neko")
@@ -260,13 +348,16 @@ func _test_reward_choices() -> void:
 		_assert(not names.has(GameConfig.BOSS_REWARD), "boss rewards should not be offered on normal stages")
 	game.start_next_set()
 	var boss_choices := game.roll_reward_choices()
+	_assert(not game.state.can_select_reward(GameConfig.CRITICAL_POWER_REWARD, 2, GameConfig.BOSS_SETS), "critical power should require a critical reward")
+	game.state.selected_rewards.append(GameConfig.CRITICAL_REWARD)
+	_assert(game.state.can_select_reward(GameConfig.CRITICAL_POWER_REWARD, 2, GameConfig.BOSS_SETS), "critical power should be offered with a critical reward")
 	_assert(boss_choices.size() == 3 and boss_choices.all(func(definition): return definition["pool"] == "boss"), "boss stages should offer three boss rewards")
 
 func _test_difficulty_and_rank() -> void:
 	var game := TypingGame.new()
 	game.difficulty_id = "normal"
 	game.start()
-	_assert(game.state.target_score == GameConfig.target_score(1, "easy") * 2, "difficulty should scale the target score")
+	_assert(game.state.target_score == int(GameConfig.target_score(1, "easy") * 2.5), "difficulty should scale the target score")
 	game.start_next_set()
 	_assert(game.state.target_score == GameConfig.target_score(2, "normal"), "difficulty should apply to every stage")
 	_assert(GameConfig.difficulty_definition("unknown")["id"] == "easy", "an unknown difficulty should fall back to easy")
