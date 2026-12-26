@@ -94,6 +94,8 @@ func _init() -> void:
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
+	_assert(main.reward_layer.history.get_child_count() == 2 and main.reward_layer.history.get_child(1).tooltip_text.contains("+30%"), "owned rewards should explain themselves")
+	await _assert_tooltip(main, main.reward_layer.history.get_child(1), "owned rewards should show a tooltip on hover")
 	_assert(main.reward_layer.available_rewards.size() == 3, "three rewards should be offered")
 	await process_frame
 	await process_frame
@@ -143,6 +145,7 @@ func _init() -> void:
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
+	await _test_low_score_chain_effects(main)
 	await _test_high_score_effects(main)
 	while main.current_set < main.TOTAL_SETS:
 		main.typing_game.state.target_score = 0
@@ -204,6 +207,26 @@ func _wait_effect_change(main: Variant, current_text: String) -> void:
 	while main.effect_label.text == current_text and Time.get_ticks_msec() < deadline:
 		await process_frame
 
+func _test_low_score_chain_effects(main: Variant) -> void:
+	var original_rewards: Array[String] = main.selected_rewards.duplicate()
+	var rewards: Array[String] = [GameConfig.SCORE_MULTIPLIER_REWARD, GameConfig.PERFECT_REWARD]
+	main.selected_rewards = rewards
+	_set_prompt(main, "ねこ", "neko")
+	main.typing_game.current_input = "neko"
+	main._submit_current_answer()
+	_assert(GameConfig.score_tier(main.typing_game.state.pending_score["total"]).is_empty(), "this chain should stay below the high score tiers")
+	var center: Control = main.score_calculation.center
+	var deadline := Time.get_ticks_msec() + 5000
+	while center.position == Vector2.ZERO and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_assert(center.position != Vector2.ZERO, "a chain should shake the panel even with a low score")
+	_press(main, KEY_ENTER)
+	await process_frame
+	await process_frame
+	_assert(center.position == Vector2.ZERO, "confirming the score should stop the shake")
+	main.effect_counts.erase("chain")
+	main.selected_rewards = original_rewards
+
 func _test_high_score_effects(main: Variant) -> void:
 	var rewards: Array[String] = []
 	for definition in GameConfig.REWARD_DEFINITIONS:
@@ -224,11 +247,35 @@ func _test_high_score_effects(main: Variant) -> void:
 	while main.effect_counts.get("high_score", 0) == 0 and Time.get_ticks_msec() < deadline:
 		await process_frame
 	_assert(main.effect_counts.get("high_score", 0) == 1 and main.effect_counts.get("chain", 0) == 1, "a high score with multipliers should play its effects")
+	await _assert_tooltip(main, main.score_calculation.factor_rows.get_child(0), "score rows should show a tooltip on hover")
 	_assert(main.burst.emitting, "a high score should play the burst")
 	_assert(Rect2(Vector2.ZERO, main.size).encloses(main.score_calculation.card.get_global_rect()), "the longest breakdown should fit in the window")
 	_press(main, KEY_ENTER)
 	_assert(main.effect_label.text.is_empty() and not main.burst.visible and main.screen_flash.color.a == 0.0, "confirming the score should stop its effects")
 	main.selected_rewards = original_rewards
+
+# 実際にマウスを重ね、手前の部品に遮られずに説明が出ることを確かめる。
+func _assert_tooltip(main: Variant, control: Control, message: String) -> void:
+	await process_frame
+	await process_frame
+	for offset in [Vector2.ZERO, Vector2.ONE]:
+		var motion := InputEventMouseMotion.new()
+		motion.position = root.get_final_transform() * (control.get_global_rect().get_center() + offset)
+		motion.global_position = motion.position
+		root.push_input(motion)
+		await process_frame
+	var hovered: Control = main.get_viewport().gui_get_hovered_control()
+	_assert(hovered == control, message)
+	var deadline := Time.get_ticks_msec() + 5000
+	while not _is_tooltip_visible(control.tooltip_text) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_assert(not control.tooltip_text.is_empty() and _is_tooltip_visible(control.tooltip_text), message)
+
+func _is_tooltip_visible(text: String) -> bool:
+	for popup in root.find_children("*", "PopupPanel", true, false):
+		if popup.visible and popup.find_children("*", "Label", true, false).any(func(label): return label.text == text):
+			return true
+	return false
 
 func _press(main: Variant, code: Key) -> void:
 	main._unhandled_input(_key_event(code))

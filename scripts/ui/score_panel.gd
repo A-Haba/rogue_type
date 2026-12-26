@@ -101,6 +101,7 @@ func _clear_rows(container: VBoxContainer) -> void:
 func _build_row(row: Dictionary) -> HBoxContainer:
 	var line := HBoxContainer.new()
 	line.modulate.a = 0.0
+	line.tooltip_text = String(row.get("description", ""))
 	var is_factor := row.has("factor")
 	var value := "×%.2f" % float(row["factor"]) if is_factor else "%+d" % int(row["points"])
 	for text in [String(row["label"]), String(row["formula"]), value]:

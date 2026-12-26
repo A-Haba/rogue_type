@@ -396,6 +396,14 @@ focus_mode = 0
 toggle_mode = true
 text = "むずかしい"
 
+[node name="ExtremeButton" type="Button" parent="TitleScreen/Center/Body/DifficultyButtons"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "鬼"
+
 [node name="DifficultyLabel" type="Label" parent="TitleScreen/Center/Body"]
 layout_mode = 2
 horizontal_alignment = 1
@@ -630,20 +638,18 @@ theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
 theme_override_font_sizes/font_size = 18
 text = ""
 
-[node name="RewardHistoryLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
+[node name="RewardHistory" type="HFlowContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
 layout_mode = 2
-horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
-theme_override_font_sizes/font_size = 18
-text = "取得済み: なし"
-autowrap_mode = 3
+alignment = 1
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 4
 
 [node name="RewardHelpLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
 layout_mode = 2
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
 theme_override_font_sizes/font_size = 18
-text = "1〜3キー、または ←→ と Enter で選択"
+text = "1〜3キー、または ←→ と Enter で選択　／　取得済みの報酬にマウスを重ねると説明を表示"
 
 [node name="EffectLayer" type="CanvasLayer" parent="."]
 layer = 20

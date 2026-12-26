@@ -13,6 +13,7 @@ signal sound_toggled
 	$Center/Body/DifficultyButtons/EasyButton,
 	$Center/Body/DifficultyButtons/NormalButton,
 	$Center/Body/DifficultyButtons/HardButton,
+	$Center/Body/DifficultyButtons/ExtremeButton,
 ]
 var selected_index := 0
 

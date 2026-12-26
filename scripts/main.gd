@@ -282,8 +282,10 @@ func _on_score_total_revealed(breakdown: Dictionary) -> void:
 		sound.play("big_score", 1.0 + 0.12 * (level - 1))
 	if chain >= GameConfig.CHAIN_MINIMUM:
 		_play_effect("chain", "%d連鎖 ×%.1f！" % [chain, float(breakdown["multiplier"])])
-	_celebrate(maxi(level, 1))
-	score_calculation.shake(SHAKE_STRENGTH * level)
+	# 連鎖だけで高得点に届かないときも、最低1段階の強さで演出する。
+	var strength := maxi(level, 1)
+	_celebrate(strength)
+	score_calculation.shake(SHAKE_STRENGTH * strength)
 
 func _celebrate(level: int) -> void:
 	burst.position = Vector2(size.x / 2.0, size.y * 0.55)
