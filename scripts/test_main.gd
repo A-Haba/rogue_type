@@ -386,6 +386,8 @@ func _test_difficulty_and_rank() -> void:
 	game.start_next_set()
 	_assert(game.state.target_score == GameConfig.target_score(2, "normal"), "difficulty should apply to every stage")
 	_assert(GameConfig.difficulty_definition("unknown")["id"] == "easy", "an unknown difficulty should fall back to easy")
+	for case in [[12209, "C"], [12210, "B"], [13874, "B"], [13875, "A"], [16649, "A"], [16650, "S"]]:
+		_assert(GameConfig.rank_for(case[0], "easy") == case[1], "rank should change exactly at its boundary: %d" % case[0])
 	_assert(GameConfig.rank_for(0, "easy") == "C" and GameConfig.rank_for(1000000, "hard") == "S", "rank should follow the final score")
 
 func _test_records() -> void:

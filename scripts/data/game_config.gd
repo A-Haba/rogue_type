@@ -154,7 +154,8 @@ static func rank_for(final_score: int, difficulty_id: String) -> String:
 	for definition in STAGE_DEFINITIONS:
 		total_target += target_score(int(definition["set"]), difficulty_id)
 	for definition in RANK_DEFINITIONS:
-		if final_score >= total_target * float(definition["rate"]):
+		# 小数の誤差で境界の点数が下のランクにならないよう、必要な点数を整数にそろえて比べる。
+		if final_score >= roundi(total_target * float(definition["rate"])):
 			return String(definition["rank"])
 	return String(RANK_DEFINITIONS[-1]["rank"])
 
