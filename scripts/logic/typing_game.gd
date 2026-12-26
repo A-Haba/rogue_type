@@ -159,7 +159,7 @@ func _bonus_rows() -> Array[Dictionary]:
 	var base_points := GameConfig.BASE_SCORE + int(_effect_amount("flat_score"))
 	var base_formula := "%d + %d" % [GameConfig.BASE_SCORE, base_points - GameConfig.BASE_SCORE] if base_points != GameConfig.BASE_SCORE else ""
 	_append_bonus(rows, "基礎点", base_formula, base_points, ["flat_score"])
-	_append_bonus(rows, "双子の筆", "", base_points * int(_effect_amount("double_base")), ["double_base"])
+	_append_bonus(rows, "双子の筆", "", base_points * int(_effect_amount("double_base")), ["double_base", "flat_score"])
 	var length_rate := GameConfig.LENGTH_SCORE + int(_effect_amount("length"))
 	var bonus_characters := maxi(kana.length() - GameConfig.LENGTH_FREE_CHARACTERS, 0)
 	_append_bonus(rows, "文字数ボーナス", "%d文字 × %d" % [bonus_characters, length_rate], bonus_characters * length_rate, ["length"])

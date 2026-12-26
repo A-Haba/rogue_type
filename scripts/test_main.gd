@@ -295,6 +295,7 @@ func _test_row_descriptions() -> void:
 		_assert(not String(row["description"]).is_empty(), "every score row should have a description: %s" % row["label"])
 	_assert(descriptions.size() == 20, "every row except the opening bonus should appear in this setup")
 	_assert(descriptions["スコア倍率"].begins_with("スコア倍率×2: "), "row descriptions should show the owned count")
+	_assert(descriptions["双子の筆"].contains(GameConfig.BASE_SCORE_REWARD), "the double base row should explain the flat bonus it doubles")
 	_assert(descriptions["会心の一撃！"].contains(GameConfig.CRITICAL_POWER_REWARD), "row descriptions should list every related reward")
 	_assert(descriptions["お題の分類"].contains(GameConfig.PROVERB_REWARD) and not descriptions["お題の分類"].contains(GameConfig.LIFE_REWARD), "category rows should only explain the matching reward")
 
