@@ -2,27 +2,31 @@ class_name GameConfig
 extends RefCounted
 
 const ROUND_TIME := 30.0
-const TOTAL_SETS := 4
-const BOSS_SETS := [2, 4]
+const TOTAL_SETS := 8
+const BOSS_SETS := [2, 4, 6, 8]
 const TARGET_SCORE_PER_SET := 500
 # targetは「やさしい」での目標。選んだ難易度のtarget_rateを掛けて使う。
 const STAGE_DEFINITIONS := [
 	{"set": 1, "time": 30.0, "target": 400, "boss": false, "min_difficulty": 1, "max_difficulty": 1},
 	{"set": 2, "time": 30.0, "target": 500, "boss": true, "min_difficulty": 1, "max_difficulty": 2},
-	{"set": 3, "time": 30.0, "target": 600, "boss": false, "min_difficulty": 2, "max_difficulty": 2},
-	{"set": 4, "time": 30.0, "target": 700, "boss": true, "min_difficulty": 2, "max_difficulty": 3},
+	{"set": 3, "time": 30.0, "target": 650, "boss": false, "min_difficulty": 2, "max_difficulty": 2},
+	{"set": 4, "time": 30.0, "target": 750, "boss": true, "min_difficulty": 2, "max_difficulty": 3},
+	{"set": 5, "time": 30.0, "target": 950, "boss": false, "min_difficulty": 2, "max_difficulty": 3},
+	{"set": 6, "time": 30.0, "target": 1200, "boss": true, "min_difficulty": 3, "max_difficulty": 3},
+	{"set": 7, "time": 30.0, "target": 1500, "boss": false, "min_difficulty": 3, "max_difficulty": 4},
+	{"set": 8, "time": 30.0, "target": 2000, "boss": true, "min_difficulty": 3, "max_difficulty": 4},
 ]
 const DEFAULT_DIFFICULTY := "easy"
 const DIFFICULTY_DEFINITIONS := [
-	{"id": "easy", "name": "やさしい", "target_rate": 1.0, "description": "キーボードに慣れていない人向け"},
-	{"id": "normal", "name": "ふつう", "target_rate": 2.0, "description": "手元をあまり見ずに打てる人向け"},
-	{"id": "hard", "name": "むずかしい", "target_rate": 4.5, "description": "速さに自信がある人向け"},
+	{"id": "easy", "name": "やさしい", "target_rate": 1.0, "fast_keys": 2.0, "description": "キーボードに慣れていない人向け"},
+	{"id": "normal", "name": "ふつう", "target_rate": 2.5, "fast_keys": 3.5, "description": "手元をあまり見ずに打てる人向け"},
+	{"id": "hard", "name": "むずかしい", "target_rate": 5.5, "fast_keys": 5.0, "description": "速さに自信がある人向け"},
 ]
 # 目標スコア合計に対する最終スコアの比率で評価する。上から順に判定する。
 const RANK_DEFINITIONS := [
-	{"rank": "S", "rate": 2.2},
-	{"rank": "A", "rate": 1.7},
-	{"rank": "B", "rate": 1.3},
+	{"rank": "S", "rate": 1.7},
+	{"rank": "A", "rate": 1.4},
+	{"rank": "B", "rate": 1.2},
 	{"rank": "C", "rate": 0.0},
 ]
 const BASE_SCORE := 100
@@ -31,6 +35,21 @@ const STREAK_SCORE := 10
 const LENGTH_FREE_CHARACTERS := 3
 const LENGTH_SCORE := 15
 const FINAL_SPURT_TIME := 10.0
+# 連鎖倍率に数える連続正解の上限。
+const STREAK_MULTIPLIER_LIMIT := 20
+const RUSH_INTERVAL := 5
+const CRITICAL_FACTOR := 2.0
+const VOICED_KANA := "がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ"
+const SMALL_KANA := "ぁぃぅぇぉっゃゅょ"
+# 1問の得点の評価。上から順に判定し、levelが大きいほど演出を派手にする。
+const SCORE_TIERS := [
+	{"points": 4000, "level": 4, "name": "GODLIKE!!"},
+	{"points": 2000, "level": 3, "name": "AMAZING!"},
+	{"points": 1000, "level": 2, "name": "GREAT!"},
+	{"points": 500, "level": 1, "name": "NICE!"},
+]
+# この数以上の倍率が同時に発動したら、掛け合わせの演出を出す。
+const CHAIN_MINIMUM := 2
 const TIME_RECOVERY_LIMIT := 10.0
 const LOW_TIME_WARNING := 5.0
 const REWARD_CHOICE_COUNT := 3
@@ -46,26 +65,59 @@ const LENGTH_REWARD := "長文ボーナス"
 const STREAK_GUARD_REWARD := "連続正解の保険"
 const TIME_RECOVERY_REWARD := "正解で時間回復"
 const FINAL_SPURT_REWARD := "ラストスパート"
+const VOICED_REWARD := "濁点ハンター"
+const SMALL_KANA_REWARD := "小さな文字の力"
+const COLLECTOR_REWARD := "収集家"
+const STREAK_MULTIPLIER_REWARD := "連鎖倍率"
+const PERFECT_REWARD := "無傷の一撃"
+const SPEED_REWARD := "速打ちの心得"
+const OPENING_REWARD := "先制攻撃"
+const RUSH_REWARD := "五連撃"
+const CRITICAL_REWARD := "会心の一撃"
+const PROVERB_REWARD := "ことわざ博士"
+const LIFE_REWARD := "暮らしの達人"
 const BOSS_REWARD := "中ボス報酬"
 const BOSS_MULTIPLIER_REWARD := "中ボスの秘伝書"
 const BOSS_TIME_REWARD := "中ボスの砂時計"
+const RESONANCE_REWARD := "共鳴の宝珠"
+const DOUBLE_BASE_REWARD := "双子の筆"
+const CRITICAL_POWER_REWARD := "会心の奥義"
+const STREAK_KEEP_REWARD := "不屈の心"
+# kindは報酬カードの分類。add: 加点、mult: 倍率、support: 補助。倍率は種類ごとに掛け合わせる。
+# requiresを持つ報酬は、そのeffectの報酬を取得済みのときだけ選べる。
 const REWARD_DEFINITIONS := [
-	{"name": BASE_SCORE_REWARD, "effect": "flat_score", "amount": 25, "max_stacks": -1, "description": "正解1問の基礎点が+25点", "pool": "normal"},
-	{"name": TIME_REWARD, "effect": "time", "amount": 5.0, "max_stacks": -1, "description": "以降のステージの制限時間が+5秒", "pool": "normal"},
-	{"name": NO_MISS_REWARD, "effect": "no_miss", "amount": 300, "max_stacks": -1, "description": "ステージをノーミスで終えると+300点", "pool": "normal"},
-	{"name": COMBO_REWARD, "effect": "combo", "amount": 1, "max_stacks": 3, "description": "連続正解の加点の倍率が+1", "pool": "normal"},
-	{"name": SCORE_MULTIPLIER_REWARD, "effect": "score_multiplier", "amount": 0.25, "max_stacks": 3, "description": "正解の得点が+25%", "pool": "normal"},
-	{"name": NO_MISS_BOOST_REWARD, "effect": "no_miss_boost", "amount": 40, "max_stacks": 2, "description": "ステージ中ノーミスの間、正解ごとに+40点", "pool": "normal"},
-	{"name": MISS_RISK_REWARD, "effect": "miss_risk", "amount": 50, "max_stacks": 3, "description": "お題ごとに最初のミスで+50点", "pool": "normal"},
-	{"name": CHARACTER_BONUS_REWARD, "effect": "character_bonus", "character": "し", "amount": 80, "max_stacks": 2, "description": "「し」を含むお題で+80点", "pool": "normal"},
-	{"name": LENGTH_REWARD, "effect": "length", "amount": 10, "max_stacks": 3, "description": "文字数ボーナスが1文字あたり+10点", "pool": "normal"},
-	{"name": STREAK_GUARD_REWARD, "effect": "streak_guard", "amount": 1, "max_stacks": 2, "description": "ステージごとに1回、ミスしても連続正解が途切れない", "pool": "normal"},
-	{"name": TIME_RECOVERY_REWARD, "effect": "time_recovery", "amount": 0.5, "max_stacks": 2, "description": "正解ごとに残り時間が+0.5秒（1ステージ10秒まで）", "pool": "normal"},
-	{"name": FINAL_SPURT_REWARD, "effect": "final_spurt", "amount": 80, "max_stacks": 2, "description": "残り10秒以下の正解で+80点", "pool": "normal"},
-	{"name": BOSS_REWARD, "effect": "boss_score", "amount": 100, "max_stacks": 1, "description": "中ボス戦の正解ごとに+100点", "condition": "boss_only", "pool": "boss"},
-	{"name": BOSS_MULTIPLIER_REWARD, "effect": "score_multiplier", "amount": 0.5, "max_stacks": 1, "description": "正解の得点が+50%", "condition": "boss_only", "pool": "boss"},
-	{"name": BOSS_TIME_REWARD, "effect": "time", "amount": 10.0, "max_stacks": 1, "description": "以降のステージの制限時間が+10秒", "condition": "boss_only", "pool": "boss"},
+	{"name": BASE_SCORE_REWARD, "effect": "flat_score", "amount": 40, "max_stacks": -1, "kind": "add", "description": "正解1問の基礎点が+40点", "pool": "normal"},
+	{"name": TIME_REWARD, "effect": "time", "amount": 5.0, "max_stacks": 3, "kind": "support", "description": "以降のステージの制限時間が+5秒", "pool": "normal"},
+	{"name": NO_MISS_REWARD, "effect": "no_miss", "amount": 0.3, "max_stacks": 3, "kind": "support", "description": "ノーミスで終えると、そのステージの得点が+30%", "pool": "normal"},
+	{"name": COMBO_REWARD, "effect": "combo", "amount": 1, "max_stacks": 3, "kind": "add", "description": "連続正解の加点の倍率が+1", "pool": "normal"},
+	{"name": SCORE_MULTIPLIER_REWARD, "effect": "score_multiplier", "amount": 0.4, "max_stacks": 3, "kind": "mult", "description": "いつでも得点×1.4（重ねると+0.4）", "pool": "normal"},
+	{"name": NO_MISS_BOOST_REWARD, "effect": "no_miss_boost", "amount": 50, "max_stacks": 2, "kind": "add", "description": "ステージ中ノーミスの間、正解ごとに+50点", "pool": "normal"},
+	{"name": MISS_RISK_REWARD, "effect": "miss_risk", "amount": 50, "max_stacks": 3, "kind": "support", "description": "お題ごとに最初のミスで+50点", "pool": "normal"},
+	{"name": CHARACTER_BONUS_REWARD, "effect": "character_bonus", "character": "し", "amount": 80, "max_stacks": 2, "kind": "add", "description": "「し」を含むお題で+80点", "pool": "normal"},
+	{"name": LENGTH_REWARD, "effect": "length", "amount": 10, "max_stacks": 3, "kind": "add", "description": "文字数ボーナスが1文字あたり+10点", "pool": "normal"},
+	{"name": STREAK_GUARD_REWARD, "effect": "streak_guard", "amount": 1, "max_stacks": 2, "kind": "support", "description": "ステージごとに1回、ミスしても連続正解が途切れない", "pool": "normal"},
+	{"name": TIME_RECOVERY_REWARD, "effect": "time_recovery", "amount": 0.5, "max_stacks": 2, "kind": "support", "description": "正解ごとに残り時間が+0.5秒（1ステージ10秒まで）", "pool": "normal"},
+	{"name": FINAL_SPURT_REWARD, "effect": "final_spurt", "amount": 80, "max_stacks": 2, "kind": "add", "description": "残り10秒以下の正解で+80点", "pool": "normal"},
+	{"name": VOICED_REWARD, "effect": "voiced", "amount": 25, "max_stacks": 3, "kind": "add", "description": "濁点・半濁点の付くかな1文字ごとに+25点", "pool": "normal"},
+	{"name": SMALL_KANA_REWARD, "effect": "small_kana", "amount": 50, "max_stacks": 3, "kind": "add", "description": "「っ」「ゃ」など小さいかな1文字ごとに+50点", "pool": "normal"},
+	{"name": COLLECTOR_REWARD, "effect": "collector", "amount": 20, "max_stacks": 3, "kind": "add", "description": "持っている報酬1つごとに、正解の得点が+20点", "pool": "normal"},
+	{"name": STREAK_MULTIPLIER_REWARD, "effect": "streak_multiplier", "amount": 0.05, "max_stacks": 3, "kind": "mult", "description": "連続正解1回ごとに得点+5%（20回分まで）", "pool": "normal"},
+	{"name": PERFECT_REWARD, "effect": "perfect_multiplier", "amount": 0.5, "max_stacks": 3, "kind": "mult", "description": "ノーミスで打ったお題の得点×1.5（重ねると+0.5）", "pool": "normal"},
+	{"name": SPEED_REWARD, "effect": "speed_multiplier", "amount": 0.5, "max_stacks": 3, "kind": "mult", "description": "速く打ったお題の得点×1.5。基準は難易度で変わる", "pool": "normal"},
+	{"name": OPENING_REWARD, "effect": "opening_multiplier", "amount": 2.0, "max_stacks": 2, "kind": "mult", "description": "ステージ最初の正解の得点×3", "pool": "normal"},
+	{"name": RUSH_REWARD, "effect": "rush_multiplier", "amount": 2.0, "max_stacks": 3, "kind": "mult", "description": "ステージ内の正解5問ごとに得点×3", "pool": "normal"},
+	{"name": CRITICAL_REWARD, "effect": "critical_chance", "amount": 0.25, "max_stacks": 3, "kind": "mult", "description": "25%の確率で得点×2（重ねると確率+25%）", "pool": "normal"},
+	{"name": PROVERB_REWARD, "effect": "category_multiplier", "category": "ことわざ", "amount": 1.0, "max_stacks": 2, "kind": "mult", "description": "「ことわざ」のお題の得点×2", "pool": "normal"},
+	{"name": LIFE_REWARD, "effect": "category_multiplier", "category": "せいかつ", "amount": 1.0, "max_stacks": 2, "kind": "mult", "description": "「せいかつ」のお題の得点×2", "pool": "normal"},
+	{"name": BOSS_REWARD, "effect": "boss_score", "amount": 100, "max_stacks": 1, "kind": "add", "description": "ボス戦の正解ごとに+100点", "condition": "boss_only", "pool": "boss"},
+	{"name": BOSS_MULTIPLIER_REWARD, "effect": "secret_multiplier", "amount": 0.75, "max_stacks": 1, "kind": "mult", "description": "いつでも得点×1.75。ほかの倍率とも掛け合わさる", "condition": "boss_only", "pool": "boss"},
+	{"name": BOSS_TIME_REWARD, "effect": "time", "amount": 10.0, "max_stacks": 1, "kind": "support", "description": "以降のステージの制限時間が+10秒", "condition": "boss_only", "pool": "boss"},
+	{"name": RESONANCE_REWARD, "effect": "resonance", "amount": 0.25, "max_stacks": 1, "kind": "mult", "description": "同時に発動した倍率1つごとに、さらに得点+25%", "condition": "boss_only", "pool": "boss"},
+	{"name": DOUBLE_BASE_REWARD, "effect": "double_base", "amount": 1, "max_stacks": 1, "kind": "add", "description": "基礎点が2倍になる", "condition": "boss_only", "pool": "boss"},
+	{"name": CRITICAL_POWER_REWARD, "effect": "critical_power", "requires": "critical_chance", "amount": 1.0, "max_stacks": 1, "kind": "mult", "description": "会心の一撃の倍率が×2から×3になる", "condition": "boss_only", "pool": "boss"},
+	{"name": STREAK_KEEP_REWARD, "effect": "streak_keep", "amount": 1, "max_stacks": 1, "kind": "support", "description": "ミスしても連続正解が半分残る", "condition": "boss_only", "pool": "boss"},
 ]
+const REWARD_KIND_NAMES := {"add": "加点", "mult": "倍率", "support": "補助"}
 
 static func reward_definitions(is_boss: bool) -> Array:
 	var pool := "boss" if is_boss else "normal"
@@ -98,3 +150,15 @@ static func rank_for(final_score: int, difficulty_id: String) -> String:
 		if final_score >= total_target * float(definition["rate"]):
 			return String(definition["rank"])
 	return String(RANK_DEFINITIONS[-1]["rank"])
+
+static func stage_type_name(set_number: int) -> String:
+	if set_number == TOTAL_SETS:
+		return "ラスボス"
+	return "中ボス" if BOSS_SETS.has(set_number) else "通常ステージ"
+
+# 高得点でなければ空の辞書を返す。
+static func score_tier(points: int) -> Dictionary:
+	for tier in SCORE_TIERS:
+		if points >= int(tier["points"]):
+			return tier
+	return {}

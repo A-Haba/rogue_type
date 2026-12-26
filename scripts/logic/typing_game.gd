@@ -10,6 +10,8 @@ var difficulty_id := GameConfig.DEFAULT_DIFFICULTY
 var all_sets_cleared := true
 var prompt_queue: Array = []
 var set_results: Dictionary = {}
+# テストで会心の抽選結果を固定できるよう、乱数の取得を差し替え可能にする。
+var roll_chance: Callable = func() -> float: return randf()
 
 func start() -> void:
 	randomize()
@@ -68,6 +70,7 @@ func tick(delta: float) -> bool:
 	if not state.is_playing or state.is_calculating_score or state.is_paused or not state.timer_started:
 		return false
 	state.play_time += minf(delta, state.remaining_time)
+	state.prompt_time += minf(delta, state.remaining_time)
 	state.remaining_time = max(state.remaining_time - delta, 0.0)
 	return state.remaining_time <= 0.0
 
@@ -106,11 +109,12 @@ func erase_character() -> void:
 
 func register_miss(grants_reward: bool = true) -> void:
 	state.missed_count += 1
+	state.prompt_missed = true
 	if state.streak > 0:
 		if state.streak_guards_used < int(_effect_amount("streak_guard")):
 			state.streak_guards_used += 1
 		else:
-			state.streak = 0
+			state.streak = state.streak / 2 if state.has_effect("streak_keep") else 0
 	# 誤ったキーの連打で得点を稼げないよう、ミス報酬は1つのお題につき1回だけ与える。
 	if grants_reward and not state.miss_reward_used:
 		state.miss_reward_used = true
@@ -130,37 +134,98 @@ func submit_answer(answer: String) -> Dictionary:
 		register_miss()
 		return {"correct": false, "empty": false, "expected": expected}
 	state.solved_count += 1
-	var rows: Array[Dictionary] = []
-	var base_points := GameConfig.BASE_SCORE + int(_effect_amount("flat_score"))
-	rows.append({"label": "基礎点", "formula": "%d + %d" % [GameConfig.BASE_SCORE, base_points - GameConfig.BASE_SCORE] if base_points != GameConfig.BASE_SCORE else "", "points": base_points})
-	var length_rate := GameConfig.LENGTH_SCORE + int(_effect_amount("length"))
-	var bonus_characters := maxi(String(current_prompt.get("kana", "")).length() - GameConfig.LENGTH_FREE_CHARACTERS, 0)
-	_append_bonus(rows, "文字数ボーナス", "%d文字 × %d" % [bonus_characters, length_rate], bonus_characters * length_rate)
-	var streak_rate := GameConfig.STREAK_SCORE * (1 + int(_effect_amount("combo")))
-	_append_bonus(rows, "連続正解ボーナス", "%d × %d" % [state.streak, streak_rate], state.streak * streak_rate)
-	if state.missed_count == state.set_missed_count:
-		_append_bonus(rows, "ノーミス強化", "", int(_effect_amount("no_miss_boost")))
-	_append_bonus(rows, "特定文字ボーナス", "", _character_bonus())
-	if state.remaining_time <= GameConfig.FINAL_SPURT_TIME:
-		_append_bonus(rows, "ラストスパート", "", int(_effect_amount("final_spurt")))
-	if is_boss_set():
-		_append_bonus(rows, "中ボスボーナス", "", int(_effect_amount("boss_score")))
-	var subtotal := 0
-	for row in rows:
-		subtotal += int(row["points"])
-	var multiplier := _effect_amount("score_multiplier")
-	var total := int(round(subtotal * (1.0 + multiplier)))
-	_append_bonus(rows, "スコア倍率", "%d × %.0f%%" % [subtotal, multiplier * 100.0], total - subtotal)
-	state.pending_score = {"rows": rows, "total": total}
+	state.pending_score = _score_breakdown(normalized)
 	state.is_calculating_score = true
 	state.streak += 1
 	state.max_streak = maxi(state.max_streak, state.streak)
 	_recover_time()
 	return {"correct": true, "empty": false, "expected": expected, "score": state.pending_score}
 
+# 加点をすべて足してから、発動した倍率を順に掛ける。
+func _score_breakdown(answer: String) -> Dictionary:
+	var rows := _bonus_rows()
+	var subtotal := 0
+	for row in rows:
+		subtotal += int(row["points"])
+	var factor_rows := _factor_rows(answer)
+	var multiplier := 1.0
+	for row in factor_rows:
+		multiplier *= float(row["factor"])
+	return {"rows": rows + factor_rows, "subtotal": subtotal, "multiplier": multiplier, "chain": factor_rows.size(), "total": int(round(subtotal * multiplier))}
+
+func _bonus_rows() -> Array[Dictionary]:
+	var kana := String(current_prompt.get("kana", ""))
+	var rows: Array[Dictionary] = []
+	var base_points := GameConfig.BASE_SCORE + int(_effect_amount("flat_score"))
+	var base_formula := "%d + %d" % [GameConfig.BASE_SCORE, base_points - GameConfig.BASE_SCORE] if base_points != GameConfig.BASE_SCORE else ""
+	_append_bonus(rows, "基礎点", base_formula, base_points)
+	_append_bonus(rows, "双子の筆", "", base_points * int(_effect_amount("double_base")))
+	var length_rate := GameConfig.LENGTH_SCORE + int(_effect_amount("length"))
+	var bonus_characters := maxi(kana.length() - GameConfig.LENGTH_FREE_CHARACTERS, 0)
+	_append_bonus(rows, "文字数ボーナス", "%d文字 × %d" % [bonus_characters, length_rate], bonus_characters * length_rate)
+	var streak_rate := GameConfig.STREAK_SCORE * (1 + int(_effect_amount("combo")))
+	_append_bonus(rows, "連続正解ボーナス", "%d × %d" % [state.streak, streak_rate], state.streak * streak_rate)
+	if state.missed_count == state.set_missed_count:
+		_append_bonus(rows, "ノーミス強化", "", int(_effect_amount("no_miss_boost")))
+	_append_bonus(rows, "特定文字ボーナス", "", _character_bonus())
+	_append_count_bonus(rows, "濁点ハンター", _count_characters(kana, GameConfig.VOICED_KANA), int(_effect_amount("voiced")))
+	_append_count_bonus(rows, "小さな文字の力", _count_characters(kana, GameConfig.SMALL_KANA), int(_effect_amount("small_kana")))
+	_append_count_bonus(rows, "収集家", state.selected_rewards.size(), int(_effect_amount("collector")))
+	if state.remaining_time <= GameConfig.FINAL_SPURT_TIME:
+		_append_bonus(rows, "ラストスパート", "", int(_effect_amount("final_spurt")))
+	if is_boss_set():
+		_append_bonus(rows, "ボス戦ボーナス", "", int(_effect_amount("boss_score")))
+	return rows
+
+func _factor_rows(answer: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	_append_factor(rows, "スコア倍率", "", _effect_amount("score_multiplier"))
+	_append_factor(rows, "秘伝書", "", _effect_amount("secret_multiplier"))
+	var chained := mini(state.streak, GameConfig.STREAK_MULTIPLIER_LIMIT)
+	_append_factor(rows, "連鎖倍率", "%d連続" % chained, chained * _effect_amount("streak_multiplier"))
+	if not state.prompt_missed:
+		_append_factor(rows, "無傷の一撃", "", _effect_amount("perfect_multiplier"))
+	var keys_per_second := answer.length() / state.prompt_time if state.prompt_time > 0.0 else 0.0
+	var fast_keys := float(GameConfig.difficulty_definition(difficulty_id)["fast_keys"])
+	if keys_per_second >= fast_keys:
+		_append_factor(rows, "速打ちの心得", "%.1fキー/秒" % keys_per_second, _effect_amount("speed_multiplier"))
+	# solved_countは、この正解を数えた後の値。
+	var solved_in_set := state.solved_count - state.set_solved_count
+	if solved_in_set == 1:
+		_append_factor(rows, "先制攻撃", "", _effect_amount("opening_multiplier"))
+	if solved_in_set % GameConfig.RUSH_INTERVAL == 0:
+		_append_factor(rows, "五連撃", "%d問目" % solved_in_set, _effect_amount("rush_multiplier"))
+	_append_factor(rows, "お題の分類", String(current_prompt.get("category", "")), _category_multiplier())
+	var critical_chance := _effect_amount("critical_chance")
+	if critical_chance > 0.0 and float(roll_chance.call()) < critical_chance:
+		_append_factor(rows, "会心の一撃！", "", GameConfig.CRITICAL_FACTOR + _effect_amount("critical_power") - 1.0)
+	_append_factor(rows, "共鳴", "倍率%d個" % rows.size(), rows.size() * _effect_amount("resonance"))
+	return rows
+
 func _append_bonus(rows: Array[Dictionary], label: String, formula: String, points: int) -> void:
 	if points != 0:
 		rows.append({"label": label, "formula": formula, "points": points})
+
+func _append_count_bonus(rows: Array[Dictionary], label: String, count: int, rate: int) -> void:
+	_append_bonus(rows, label, "%d × %d" % [count, rate], count * rate)
+
+func _append_factor(rows: Array[Dictionary], label: String, formula: String, increase: float) -> void:
+	if increase > 0.0:
+		rows.append({"label": label, "formula": formula, "factor": 1.0 + increase})
+
+func _count_characters(text: String, characters: String) -> int:
+	var count := 0
+	for character in text:
+		if characters.contains(character):
+			count += 1
+	return count
+
+func _category_multiplier() -> float:
+	var total := 0.0
+	for definition in GameConfig.REWARD_DEFINITIONS:
+		if String(definition["effect"]) == "category_multiplier" and definition["category"] == current_prompt.get("category", ""):
+			total += float(definition["amount"]) * state.reward_stack_count(String(definition["name"]))
+	return total
 
 func _recover_time() -> void:
 	var recovery := minf(_effect_amount("time_recovery"), GameConfig.TIME_RECOVERY_LIMIT - state.recovered_time)
@@ -181,10 +246,14 @@ func finish_set() -> void:
 	var submissions_in_set := state.submitted_count - state.set_submitted_count
 	var missed_in_set := state.missed_count - state.set_missed_count
 	if submissions_in_set > 0 and missed_in_set == 0:
-		state.last_no_miss_bonus = int(_effect_amount("no_miss"))
+		state.last_no_miss_bonus = int(round(set_score() * _effect_amount("no_miss")))
 		state.score += state.last_no_miss_bonus
 
 func start_next_set() -> void:
+	if state.is_reselecting_reward:
+		state.is_reselecting_reward = false
+		retry_stage()
+		return
 	state.current_set += 1
 	state.save_stage_start()
 	_begin_stage()
@@ -192,14 +261,29 @@ func start_next_set() -> void:
 # 取得上限に達していない報酬から、重複なしで提示する候補を選ぶ。
 func roll_reward_choices() -> Array:
 	var candidates: Array = []
-	for definition in GameConfig.reward_definitions(is_boss_set()):
-		if state.can_select_reward(String(definition["name"]), state.current_set, GameConfig.BOSS_SETS):
+	for definition in GameConfig.reward_definitions(GameConfig.BOSS_SETS.has(_reward_set())):
+		if state.can_select_reward(String(definition["name"]), _reward_set(), GameConfig.BOSS_SETS):
 			candidates.append(definition)
 	candidates.shuffle()
 	return candidates.slice(0, GameConfig.REWARD_CHOICE_COUNT)
 
+# 選び直しでは、直前のステージの報酬を選ぶ。
+func _reward_set() -> int:
+	return state.current_set - 1 if state.is_reselecting_reward else state.current_set
+
+func can_reselect_reward() -> bool:
+	return state.retry_available and state.current_set > 1 and not state.selected_rewards.is_empty()
+
+# 報酬の組み合わせが悪くてノルマに届かないときに進めなくならないよう、直前の報酬を選び直せるようにする。
+func begin_reward_reselection() -> bool:
+	if not can_reselect_reward():
+		return false
+	state.selected_rewards.pop_back()
+	state.is_reselecting_reward = true
+	return true
+
 func add_reward(reward_name: String) -> bool:
-	if not state.can_select_reward(reward_name, state.current_set, GameConfig.BOSS_SETS):
+	if not state.can_select_reward(reward_name, _reward_set(), GameConfig.BOSS_SETS):
 		return false
 	state.selected_rewards.append(reward_name)
 	state.last_reward = reward_name
@@ -254,3 +338,5 @@ func _next_prompt() -> void:
 	current_answers = rules.accepted_answers_for_prompt(current_prompt)
 	current_input = ""
 	state.miss_reward_used = false
+	state.prompt_time = 0.0
+	state.prompt_missed = false

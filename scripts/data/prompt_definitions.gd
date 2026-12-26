@@ -1,7 +1,7 @@
 class_name PromptDefinitions
 extends RefCounted
 
-const PROMPTS := PromptsEasy.PROMPTS + PromptsMedium.PROMPTS + PromptsHard.PROMPTS
+const PROMPTS := PromptsEasy.PROMPTS + PromptsMedium.PROMPTS + PromptsHard.PROMPTS + PromptsExpert.PROMPTS
 
 # 出題する難易度の範囲はGameConfig.STAGE_DEFINITIONSで決める。
 static func for_set(set_number: int) -> Array:

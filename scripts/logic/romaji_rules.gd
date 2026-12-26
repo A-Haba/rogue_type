@@ -10,13 +10,26 @@ func accepted_answers_for_prompt(prompt: Dictionary) -> Array[String]:
 	# お手本が助詞「は」をwaと表記するお題では、残りの部分の入力揺れもwaと組み合わせて受け付ける。
 	var reading := reading_for_romaji(kana, String(prompt.get("romaji", "")).to_lower())
 	if not reading.is_empty() and reading != kana:
-		for variant in _romanize_variants(reading):
-			_append_unique(accepted, variant)
+		for mixed_reading in _particle_readings(kana, reading):
+			for variant in _romanize_variants(mixed_reading):
+				_append_unique(accepted, variant)
 	var aliases = prompt.get("aliases", [])
 	if aliases is Array:
 		for alias in aliases:
 			_append_unique(accepted, String(alias).to_lower())
 	return accepted
+
+# 助詞の「は」だけを、位置ごとに「は」と「わ」のどちらでも読めるようにした組み合わせを返す。
+func _particle_readings(kana: String, reading: String) -> Array[String]:
+	var readings: Array[String] = [""]
+	for index in kana.length():
+		var extended: Array[String] = []
+		for prefix in readings:
+			extended.append(prefix + reading[index])
+			if reading[index] != kana[index]:
+				extended.append(prefix + kana[index])
+		readings = extended
+	return readings
 
 # お手本のローマ字に対応する読みを返す。助詞の「は」は「わ」に置き換え、対応する読みがなければ空文字を返す。
 # 語末の「ん」は、お手本ではnと表記できる。

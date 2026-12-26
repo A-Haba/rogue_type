@@ -54,7 +54,7 @@ theme_override_constants/separation = 18
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 28
-text = "STAGE 1/4"
+text = "STAGE 1/8"
 
 [node name="TimeLabel" type="Label" parent="Content/Root/GameHeader"]
 layout_mode = 2
@@ -190,7 +190,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Card" type="PanelContainer" parent="ScoreCalculation/Center"]
-custom_minimum_size = Vector2(640, 0)
+custom_minimum_size = Vector2(680, 0)
 layout_mode = 2
 
 [node name="Body" type="VBoxContainer" parent="ScoreCalculation/Center/Card"]
@@ -200,18 +200,34 @@ theme_override_constants/separation = 16
 [node name="TitleLabel" type="Label" parent="ScoreCalculation/Center/Card/Body"]
 layout_mode = 2
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 24
 text = "得点計算"
 
-[node name="Rows" type="VBoxContainer" parent="ScoreCalculation/Center/Card/Body"]
+[node name="Columns" type="HBoxContainer" parent="ScoreCalculation/Center/Card/Body"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 36
+
+[node name="Rows" type="VBoxContainer" parent="ScoreCalculation/Center/Card/Body/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="FactorRows" type="VBoxContainer" parent="ScoreCalculation/Center/Card/Body/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ChainLabel" type="Label" parent="ScoreCalculation/Center/Card/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+text = ""
 
 [node name="TotalLabel" type="Label" parent="ScoreCalculation/Center/Card/Body"]
 layout_mode = 2
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 44
 text = "+0"
 
 [node name="ContinueButton" type="Button" parent="ScoreCalculation/Center/Card/Body"]
@@ -287,6 +303,13 @@ size_flags_stretch_ratio = 2.0
 focus_mode = 0
 text = "再開 (Enter)"
 
+[node name="ExtraButton" type="Button" parent="Dialog/Center/Card/Body"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "報酬を選び直す (R)"
+
 [node name="SecondaryButton" type="Button" parent="Dialog/Center/Card/Body/Buttons"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -343,7 +366,7 @@ layout_mode = 2
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 20
 text = "かなのお題をローマ字で入力すると、打ち終えた時点で得点になります。
-制限時間内に目標スコアを超え、報酬を選びながら全4ステージを突破しましょう。"
+制限時間内に目標スコアを超え、報酬を選びながら全8ステージを突破しましょう。"
 
 [node name="DifficultyButtons" type="HBoxContainer" parent="TitleScreen/Center/Body"]
 layout_mode = 2
@@ -624,6 +647,32 @@ text = "1〜3キー、または ←→ と Enter で選択"
 
 [node name="EffectLayer" type="CanvasLayer" parent="."]
 layer = 20
+
+[node name="Flash" type="ColorRect" parent="EffectLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.9, 0.55, 0)
+
+[node name="Burst" type="CPUParticles2D" parent="EffectLayer"]
+emitting = false
+one_shot = true
+explosiveness = 0.95
+lifetime = 1.4
+emission_shape = 3
+emission_rect_extents = Vector2(260, 20)
+direction = Vector2(0, -1)
+spread = 70.0
+gravity = Vector2(0, 900)
+initial_velocity_min = 350.0
+initial_velocity_max = 850.0
+angular_velocity_min = -360.0
+angular_velocity_max = 360.0
+scale_amount_min = 5.0
+scale_amount_max = 10.0
 
 [node name="EffectLabel" type="Label" parent="EffectLayer"]
 anchors_preset = 10

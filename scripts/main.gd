@@ -11,6 +11,14 @@ const COLOR_TIME := Color("#60a5fa")
 const EFFECT_TOP_OVERLAY := 24.0
 const EFFECT_TOP_PLAYING := 132.0
 const BACKGROUND_NORMAL := Color("#0f1527")
+const BURST_COLORS := [Color("#fbbf24"), Color("#34d399"), Color("#60a5fa"), Color("#f472b6")]
+# 演出の強さ1段階あたりの、紙吹雪の数、画面の揺れ、画面の明るさ。
+const BURST_AMOUNT := 40
+const SHAKE_STRENGTH := 5.0
+const FLASH_ALPHA := 0.07
+const KANA_FONT_SIZE := 60
+const PROGRESS_FONT_SIZE := 40
+const PROMPT_WIDTH := 1060.0
 const BACKGROUND_BOSS := Color("#2a1220")
 
 var typing_game := TypingGame.new()
@@ -21,6 +29,7 @@ var effect_queue: Array[String] = []
 var effect_tween: Tween
 var flash_tween: Tween
 var background_tween: Tween
+var flash_screen_tween: Tween
 
 @onready var background: ColorRect = $Background
 @onready var sound: SoundPlayer = $Sound
@@ -44,6 +53,8 @@ var background_tween: Tween
 @onready var dialog: DialogPanel = $Dialog
 @onready var title_screen: TitleScreen = $TitleScreen
 @onready var reward_layer: RewardLayer = $RewardLayer
+@onready var screen_flash: ColorRect = $EffectLayer/Flash
+@onready var burst: CPUParticles2D = $EffectLayer/Burst
 @onready var effect_label: Label = $EffectLayer/EffectLabel
 
 var remaining_time: float:
@@ -97,8 +108,12 @@ func _ready() -> void:
 	title_screen.sound_toggled.connect(_toggle_sound)
 	dialog.primary_requested.connect(_on_dialog_primary)
 	dialog.secondary_requested.connect(_show_title)
+	dialog.extra_requested.connect(_reselect_reward)
 	reward_layer.reward_selected.connect(_select_reward)
 	score_calculation.continue_requested.connect(_confirm_score)
+	score_calculation.row_revealed.connect(_on_score_row_revealed)
+	score_calculation.total_revealed.connect(_on_score_total_revealed)
+	burst.color_initial_ramp = _burst_ramp()
 	_show_title()
 
 func _process(delta: float) -> void:
@@ -168,9 +183,19 @@ func _reset_effect() -> void:
 	effect_label.text = ""
 	effect_label.modulate = Color.WHITE
 	effect_label.scale = Vector2.ONE
+	# 残った紙吹雪が次のお題に重ならないよう、すぐに隠す。
+	burst.emitting = false
+	burst.visible = false
+	if flash_screen_tween and flash_screen_tween.is_valid():
+		flash_screen_tween.kill()
+	screen_flash.color.a = 0.0
 
 func _update_prompt_view() -> void:
 	kana_label.text = String(current_prompt.get("kana", ""))
+	# 長いお題も1行に収まるよう、文字数に応じて小さくする。ローマ字の幅はおよそ文字の大きさの0.62倍。
+	kana_label.add_theme_font_size_override("font_size", mini(KANA_FONT_SIZE, int(PROMPT_WIDTH / maxi(kana_label.text.length(), 1))))
+	var longest_guide := typing_game.primary_answer().length() + 6
+	progress_label.add_theme_font_size_override("normal_font_size", mini(PROGRESS_FONT_SIZE, int(PROMPT_WIDTH / (longest_guide * 0.62))))
 	meaning_label.text = String(current_prompt.get("meaning", ""))
 	category_label.text = "%s　%s" % [current_prompt.get("category", "ことば"), "★".repeat(int(current_prompt.get("difficulty", 1)))]
 	_set_feedback("", COLOR_NORMAL)
@@ -238,6 +263,46 @@ func _submit_current_answer() -> void:
 		_play_effect("streak", "%d連続正解！" % streak)
 	score_calculation.show_breakdown(result["score"])
 
+# 倍率が重なるほど音を高くして、掛け合わせの手応えを出す。
+func _on_score_row_revealed(factor_index: int) -> void:
+	if factor_index < 0:
+		sound.play("row")
+	else:
+		sound.play("factor", pow(2.0, mini(factor_index, 12) * 2.0 / 12.0))
+
+func _on_score_total_revealed(breakdown: Dictionary) -> void:
+	var tier := GameConfig.score_tier(int(breakdown["total"]))
+	var chain := int(breakdown["chain"])
+	if tier.is_empty() and chain < GameConfig.CHAIN_MINIMUM:
+		return
+	_reset_effect()
+	var level := int(tier.get("level", 0))
+	if level > 0:
+		_play_effect("high_score", String(tier["name"]))
+		sound.play("big_score", 1.0 + 0.12 * (level - 1))
+	if chain >= GameConfig.CHAIN_MINIMUM:
+		_play_effect("chain", "%d連鎖 ×%.1f！" % [chain, float(breakdown["multiplier"])])
+	_celebrate(maxi(level, 1))
+	score_calculation.shake(SHAKE_STRENGTH * level)
+
+func _celebrate(level: int) -> void:
+	burst.position = Vector2(size.x / 2.0, size.y * 0.55)
+	burst.amount = BURST_AMOUNT * level
+	burst.visible = true
+	burst.restart()
+	if flash_screen_tween and flash_screen_tween.is_valid():
+		flash_screen_tween.kill()
+	screen_flash.color.a = FLASH_ALPHA * level
+	flash_screen_tween = create_tween()
+	flash_screen_tween.tween_property(screen_flash, "color:a", 0.0, 0.4)
+
+func _burst_ramp() -> Gradient:
+	var ramp := Gradient.new()
+	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	ramp.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
+	ramp.colors = PackedColorArray(BURST_COLORS)
+	return ramp
+
 func _confirm_score() -> void:
 	if not typing_game.state.is_calculating_score:
 		return
@@ -280,7 +345,8 @@ func _finish_game() -> void:
 func _play_stage_clear_effects() -> void:
 	_play_effect("stage_clear", "STAGE CLEAR!")
 	if typing_game.is_boss_set():
-		_play_effect("boss_defeat", "中ボス撃破！")
+		_play_effect("boss_defeat", "%s撃破！" % GameConfig.stage_type_name(current_set))
+	_celebrate(4 if current_set == TOTAL_SETS else 1)
 
 func _clear_summary() -> String:
 	var text := "STAGE %d クリア　%d / %d点" % [current_set, typing_game.set_score(), target_score]
@@ -293,7 +359,7 @@ func _show_failure() -> void:
 		["獲得スコア", "%d点" % typing_game.set_score()],
 		["目標スコア", "%d点" % target_score],
 		["あと", "%d点" % (target_score - typing_game.set_score())],
-	], "このステージを再挑戦")
+	], "このステージを再挑戦", "直前の報酬を選び直す" if typing_game.can_reselect_reward() else "")
 
 func _show_result() -> void:
 	var state := typing_game.state
@@ -317,6 +383,13 @@ func _on_dialog_primary() -> void:
 	else:
 		_restart_or_retry()
 
+func _reselect_reward() -> void:
+	if not typing_game.begin_reward_reselection():
+		return
+	dialog.visible = false
+	reward_layer.show_selection("STAGE %d の報酬を選び直す" % (current_set - 1), selected_rewards, typing_game.roll_reward_choices())
+	_update_hud()
+
 func _restart_or_retry() -> void:
 	if typing_game.state.retry_available:
 		typing_game.retry_stage()
@@ -337,12 +410,13 @@ func _select_reward(index: int) -> void:
 	_update_hud()
 
 func _show_next_stage() -> void:
-	var next_set := current_set + 1
+	var is_reselecting := typing_game.state.is_reselecting_reward
+	var next_set := current_set if is_reselecting else current_set + 1
 	var is_boss := GameConfig.BOSS_SETS.has(next_set)
-	dialog.show_dialog("NEXT STAGE %d%s" % [next_set, "　中ボス" if is_boss else ""], COLOR_BAD if is_boss else COLOR_GOOD, "「%s」を獲得しました。" % typing_game.state.last_reward, [
+	dialog.show_dialog("%s STAGE %d%s" % ["RETRY" if is_reselecting else "NEXT", next_set, "　" + GameConfig.stage_type_name(next_set) if is_boss else ""], COLOR_BAD if is_boss else COLOR_GOOD, "「%s」を獲得しました。" % typing_game.state.last_reward, [
 		["目標スコア", "%d点" % GameConfig.target_score(next_set, typing_game.difficulty_id)],
 		["制限時間", "%.0f秒" % typing_game.stage_time(next_set)],
-	], "次のステージへ")
+	], "このステージを再挑戦" if is_reselecting else "次のステージへ")
 
 func _start_next_set() -> void:
 	if not waiting_for_next_set:
@@ -352,7 +426,7 @@ func _start_next_set() -> void:
 
 func _update_hud() -> void:
 	var is_boss := typing_game.is_boss_set()
-	stage_label.text = "STAGE %d/%d　%s" % [current_set, TOTAL_SETS, "中ボス" if is_boss else "通常ステージ"]
+	stage_label.text = "STAGE %d/%d　%s" % [current_set, TOTAL_SETS, GameConfig.stage_type_name(current_set)]
 	stage_label.modulate = COLOR_BAD if is_boss else COLOR_NORMAL
 	time_label.text = "%.1f" % remaining_time
 	var is_low_time := remaining_time <= GameConfig.LOW_TIME_WARNING

@@ -23,6 +23,10 @@ var miss_reward_used := false
 var streak_guards_used := 0
 var recovered_time := 0.0
 var last_no_miss_bonus := 0
+var prompt_time := 0.0
+var prompt_missed := false
+# 失敗後に、直前の報酬を選び直している間だけtrue。
+var is_reselecting_reward := false
 var current_set := 1
 var selected_rewards: Array[String] = []
 var is_playing := false
@@ -61,6 +65,9 @@ func reset() -> void:
 	streak_guards_used = 0
 	recovered_time = 0.0
 	last_no_miss_bonus = 0
+	prompt_time = 0.0
+	prompt_missed = false
+	is_reselecting_reward = false
 	current_set = 1
 	selected_rewards.clear()
 	is_playing = true
@@ -102,6 +109,12 @@ func accuracy_percent() -> int:
 func keys_per_minute() -> int:
 	return 0 if play_time <= 0.0 else int(round(typed_count / play_time * 60.0))
 
+func has_effect(effect: String) -> bool:
+	for reward in GameConfig.REWARD_DEFINITIONS:
+		if String(reward["effect"]) == effect and selected_rewards.has(String(reward["name"])):
+			return true
+	return false
+
 func reward_stack_count(reward_name: String) -> int:
 	return selected_rewards.count(reward_name)
 
@@ -125,6 +138,8 @@ func can_select_reward(reward_name: String, current_set: int = 1, boss_sets: Arr
 	for reward in GameConfig.REWARD_DEFINITIONS:
 		if String(reward.get("name", "")) == reward_name:
 			if String(reward.get("condition", "")) == "boss_only" and not boss_sets.has(current_set):
+				return false
+			if reward.has("requires") and not has_effect(String(reward["requires"])):
 				return false
 			var max_stacks := int(reward.get("max_stacks", -1))
 			return max_stacks < 0 or reward_stack_count(reward_name) < max_stacks
