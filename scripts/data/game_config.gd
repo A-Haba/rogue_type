@@ -7,26 +7,27 @@ const BOSS_SETS := [2, 4, 6, 8]
 const TARGET_SCORE_PER_SET := 500
 # targetは「やさしい」での目標。選んだ難易度のtarget_rateを掛けて使う。
 const STAGE_DEFINITIONS := [
-	{"set": 1, "time": 30.0, "target": 400, "boss": false, "min_difficulty": 1, "max_difficulty": 1},
-	{"set": 2, "time": 30.0, "target": 500, "boss": true, "min_difficulty": 1, "max_difficulty": 2},
-	{"set": 3, "time": 30.0, "target": 650, "boss": false, "min_difficulty": 2, "max_difficulty": 2},
-	{"set": 4, "time": 30.0, "target": 750, "boss": true, "min_difficulty": 2, "max_difficulty": 3},
-	{"set": 5, "time": 30.0, "target": 950, "boss": false, "min_difficulty": 2, "max_difficulty": 3},
-	{"set": 6, "time": 30.0, "target": 1200, "boss": true, "min_difficulty": 3, "max_difficulty": 3},
-	{"set": 7, "time": 30.0, "target": 1500, "boss": false, "min_difficulty": 3, "max_difficulty": 4},
-	{"set": 8, "time": 30.0, "target": 2000, "boss": true, "min_difficulty": 3, "max_difficulty": 4},
+	{"set": 1, "time": 30.0, "target": 550, "boss": false, "min_difficulty": 1, "max_difficulty": 1},
+	{"set": 2, "time": 30.0, "target": 650, "boss": true, "min_difficulty": 1, "max_difficulty": 2},
+	{"set": 3, "time": 30.0, "target": 850, "boss": false, "min_difficulty": 2, "max_difficulty": 2},
+	{"set": 4, "time": 30.0, "target": 900, "boss": true, "min_difficulty": 2, "max_difficulty": 3},
+	{"set": 5, "time": 30.0, "target": 1400, "boss": false, "min_difficulty": 2, "max_difficulty": 3},
+	{"set": 6, "time": 30.0, "target": 1650, "boss": true, "min_difficulty": 3, "max_difficulty": 3},
+	{"set": 7, "time": 30.0, "target": 2200, "boss": false, "min_difficulty": 3, "max_difficulty": 4},
+	{"set": 8, "time": 30.0, "target": 2900, "boss": true, "min_difficulty": 3, "max_difficulty": 4},
 ]
 const DEFAULT_DIFFICULTY := "easy"
 const DIFFICULTY_DEFINITIONS := [
 	{"id": "easy", "name": "やさしい", "target_rate": 1.0, "fast_keys": 2.0, "description": "キーボードに慣れていない人向け"},
 	{"id": "normal", "name": "ふつう", "target_rate": 2.5, "fast_keys": 3.5, "description": "手元をあまり見ずに打てる人向け"},
 	{"id": "hard", "name": "むずかしい", "target_rate": 5.5, "fast_keys": 5.0, "description": "速さに自信がある人向け"},
+	{"id": "extreme", "name": "鬼", "target_rate": 8.0, "fast_keys": 6.5, "description": "速さと報酬選びの両方を極めたい人向け"},
 ]
 # 目標スコア合計に対する最終スコアの比率で評価する。上から順に判定する。
 const RANK_DEFINITIONS := [
-	{"rank": "S", "rate": 1.7},
-	{"rank": "A", "rate": 1.4},
-	{"rank": "B", "rate": 1.2},
+	{"rank": "S", "rate": 1.5},
+	{"rank": "A", "rate": 1.25},
+	{"rank": "B", "rate": 1.1},
 	{"rank": "C", "rate": 0.0},
 ]
 const BASE_SCORE := 100
@@ -117,6 +118,12 @@ const REWARD_DEFINITIONS := [
 	{"name": CRITICAL_POWER_REWARD, "effect": "critical_power", "requires": "critical_chance", "amount": 1.0, "max_stacks": 1, "kind": "mult", "description": "会心の一撃の倍率が×2から×3になる", "condition": "boss_only", "pool": "boss"},
 	{"name": STREAK_KEEP_REWARD, "effect": "streak_keep", "amount": 1, "max_stacks": 1, "kind": "support", "description": "ミスしても連続正解が半分残る", "condition": "boss_only", "pool": "boss"},
 ]
+# 得点内訳の行の説明。報酬だけで決まる行には、報酬の説明をそのまま使う。
+const SCORE_RULE_DESCRIPTIONS := {
+	"flat_score": "正解1問ごとに入る基本の得点",
+	"length": "かな4文字目以降の1文字ごとに入る加点",
+	"combo": "連続正解の回数に応じて入る加点。ミスすると途切れる",
+}
 const REWARD_KIND_NAMES := {"add": "加点", "mult": "倍率", "support": "補助"}
 
 static func reward_definitions(is_boss: bool) -> Array:
@@ -150,6 +157,12 @@ static func rank_for(final_score: int, difficulty_id: String) -> String:
 		if final_score >= total_target * float(definition["rate"]):
 			return String(definition["rank"])
 	return String(RANK_DEFINITIONS[-1]["rank"])
+
+static func reward_definition(reward_name: String) -> Dictionary:
+	for definition in REWARD_DEFINITIONS:
+		if String(definition["name"]) == reward_name:
+			return definition
+	return {}
 
 static func stage_type_name(set_number: int) -> String:
 	if set_number == TOTAL_SETS:

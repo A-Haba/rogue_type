@@ -94,6 +94,8 @@ func _init() -> void:
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
+	_assert(main.reward_layer.history.get_child_count() == 2 and main.reward_layer.history.get_child(1).tooltip_text.contains("+30%"), "owned rewards should explain themselves")
+	await _assert_tooltip(main, main.reward_layer.history.get_child(1), "owned rewards should show a tooltip on hover")
 	_assert(main.reward_layer.available_rewards.size() == 3, "three rewards should be offered")
 	await process_frame
 	await process_frame
@@ -224,11 +226,25 @@ func _test_high_score_effects(main: Variant) -> void:
 	while main.effect_counts.get("high_score", 0) == 0 and Time.get_ticks_msec() < deadline:
 		await process_frame
 	_assert(main.effect_counts.get("high_score", 0) == 1 and main.effect_counts.get("chain", 0) == 1, "a high score with multipliers should play its effects")
+	await _assert_tooltip(main, main.score_calculation.factor_rows.get_child(0), "score rows should show a tooltip on hover")
 	_assert(main.burst.emitting, "a high score should play the burst")
 	_assert(Rect2(Vector2.ZERO, main.size).encloses(main.score_calculation.card.get_global_rect()), "the longest breakdown should fit in the window")
 	_press(main, KEY_ENTER)
 	_assert(main.effect_label.text.is_empty() and not main.burst.visible and main.screen_flash.color.a == 0.0, "confirming the score should stop its effects")
 	main.selected_rewards = original_rewards
+
+# 実際にマウスを重ね、手前の部品に遮られずに説明が出ることを確かめる。
+func _assert_tooltip(main: Variant, control: Control, message: String) -> void:
+	await process_frame
+	await process_frame
+	for offset in [Vector2.ZERO, Vector2.ONE]:
+		var motion := InputEventMouseMotion.new()
+		motion.position = root.get_final_transform() * (control.get_global_rect().get_center() + offset)
+		motion.global_position = motion.position
+		root.push_input(motion)
+		await process_frame
+	var hovered: Control = main.get_viewport().gui_get_hovered_control()
+	_assert(hovered == control and not hovered.get_tooltip().is_empty(), message)
 
 func _press(main: Variant, code: Key) -> void:
 	main._unhandled_input(_key_event(code))

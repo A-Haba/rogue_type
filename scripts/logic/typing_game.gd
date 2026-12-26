@@ -158,60 +158,72 @@ func _bonus_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var base_points := GameConfig.BASE_SCORE + int(_effect_amount("flat_score"))
 	var base_formula := "%d + %d" % [GameConfig.BASE_SCORE, base_points - GameConfig.BASE_SCORE] if base_points != GameConfig.BASE_SCORE else ""
-	_append_bonus(rows, "基礎点", base_formula, base_points)
-	_append_bonus(rows, "双子の筆", "", base_points * int(_effect_amount("double_base")))
+	_append_bonus(rows, "基礎点", base_formula, base_points, ["flat_score"])
+	_append_bonus(rows, "双子の筆", "", base_points * int(_effect_amount("double_base")), ["double_base"])
 	var length_rate := GameConfig.LENGTH_SCORE + int(_effect_amount("length"))
 	var bonus_characters := maxi(kana.length() - GameConfig.LENGTH_FREE_CHARACTERS, 0)
-	_append_bonus(rows, "文字数ボーナス", "%d文字 × %d" % [bonus_characters, length_rate], bonus_characters * length_rate)
+	_append_bonus(rows, "文字数ボーナス", "%d文字 × %d" % [bonus_characters, length_rate], bonus_characters * length_rate, ["length"])
 	var streak_rate := GameConfig.STREAK_SCORE * (1 + int(_effect_amount("combo")))
-	_append_bonus(rows, "連続正解ボーナス", "%d × %d" % [state.streak, streak_rate], state.streak * streak_rate)
+	_append_bonus(rows, "連続正解ボーナス", "%d × %d" % [state.streak, streak_rate], state.streak * streak_rate, ["combo"])
 	if state.missed_count == state.set_missed_count:
-		_append_bonus(rows, "ノーミス強化", "", int(_effect_amount("no_miss_boost")))
-	_append_bonus(rows, "特定文字ボーナス", "", _character_bonus())
-	_append_count_bonus(rows, "濁点ハンター", _count_characters(kana, GameConfig.VOICED_KANA), int(_effect_amount("voiced")))
-	_append_count_bonus(rows, "小さな文字の力", _count_characters(kana, GameConfig.SMALL_KANA), int(_effect_amount("small_kana")))
-	_append_count_bonus(rows, "収集家", state.selected_rewards.size(), int(_effect_amount("collector")))
+		_append_bonus(rows, "ノーミス強化", "", int(_effect_amount("no_miss_boost")), ["no_miss_boost"])
+	_append_bonus(rows, "特定文字ボーナス", "", _character_bonus(), ["character_bonus"])
+	_append_count_bonus(rows, "濁点ハンター", _count_characters(kana, GameConfig.VOICED_KANA), int(_effect_amount("voiced")), ["voiced"])
+	_append_count_bonus(rows, "小さな文字の力", _count_characters(kana, GameConfig.SMALL_KANA), int(_effect_amount("small_kana")), ["small_kana"])
+	_append_count_bonus(rows, "収集家", state.selected_rewards.size(), int(_effect_amount("collector")), ["collector"])
 	if state.remaining_time <= GameConfig.FINAL_SPURT_TIME:
-		_append_bonus(rows, "ラストスパート", "", int(_effect_amount("final_spurt")))
+		_append_bonus(rows, "ラストスパート", "", int(_effect_amount("final_spurt")), ["final_spurt"])
 	if is_boss_set():
-		_append_bonus(rows, "ボス戦ボーナス", "", int(_effect_amount("boss_score")))
+		_append_bonus(rows, "ボス戦ボーナス", "", int(_effect_amount("boss_score")), ["boss_score"])
 	return rows
 
 func _factor_rows(answer: String) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
-	_append_factor(rows, "スコア倍率", "", _effect_amount("score_multiplier"))
-	_append_factor(rows, "秘伝書", "", _effect_amount("secret_multiplier"))
+	_append_factor(rows, "スコア倍率", "", _effect_amount("score_multiplier"), ["score_multiplier"])
+	_append_factor(rows, "秘伝書", "", _effect_amount("secret_multiplier"), ["secret_multiplier"])
 	var chained := mini(state.streak, GameConfig.STREAK_MULTIPLIER_LIMIT)
-	_append_factor(rows, "連鎖倍率", "%d連続" % chained, chained * _effect_amount("streak_multiplier"))
+	_append_factor(rows, "連鎖倍率", "%d連続" % chained, chained * _effect_amount("streak_multiplier"), ["streak_multiplier"])
 	if not state.prompt_missed:
-		_append_factor(rows, "無傷の一撃", "", _effect_amount("perfect_multiplier"))
+		_append_factor(rows, "無傷の一撃", "", _effect_amount("perfect_multiplier"), ["perfect_multiplier"])
 	var keys_per_second := answer.length() / state.prompt_time if state.prompt_time > 0.0 else 0.0
 	var fast_keys := float(GameConfig.difficulty_definition(difficulty_id)["fast_keys"])
 	if keys_per_second >= fast_keys:
-		_append_factor(rows, "速打ちの心得", "%.1fキー/秒" % keys_per_second, _effect_amount("speed_multiplier"))
+		_append_factor(rows, "速打ちの心得", "%.1fキー/秒" % keys_per_second, _effect_amount("speed_multiplier"), ["speed_multiplier"])
 	# solved_countは、この正解を数えた後の値。
 	var solved_in_set := state.solved_count - state.set_solved_count
 	if solved_in_set == 1:
-		_append_factor(rows, "先制攻撃", "", _effect_amount("opening_multiplier"))
+		_append_factor(rows, "先制攻撃", "", _effect_amount("opening_multiplier"), ["opening_multiplier"])
 	if solved_in_set % GameConfig.RUSH_INTERVAL == 0:
-		_append_factor(rows, "五連撃", "%d問目" % solved_in_set, _effect_amount("rush_multiplier"))
-	_append_factor(rows, "お題の分類", String(current_prompt.get("category", "")), _category_multiplier())
+		_append_factor(rows, "五連撃", "%d問目" % solved_in_set, _effect_amount("rush_multiplier"), ["rush_multiplier"])
+	_append_factor(rows, "お題の分類", String(current_prompt.get("category", "")), _category_multiplier(), ["category_multiplier"])
 	var critical_chance := _effect_amount("critical_chance")
 	if critical_chance > 0.0 and float(roll_chance.call()) < critical_chance:
-		_append_factor(rows, "会心の一撃！", "", GameConfig.CRITICAL_FACTOR + _effect_amount("critical_power") - 1.0)
-	_append_factor(rows, "共鳴", "倍率%d個" % rows.size(), rows.size() * _effect_amount("resonance"))
+		_append_factor(rows, "会心の一撃！", "", GameConfig.CRITICAL_FACTOR + _effect_amount("critical_power") - 1.0, ["critical_chance", "critical_power"])
+	_append_factor(rows, "共鳴", "倍率%d個" % rows.size(), rows.size() * _effect_amount("resonance"), ["resonance"])
 	return rows
 
-func _append_bonus(rows: Array[Dictionary], label: String, formula: String, points: int) -> void:
+func _append_bonus(rows: Array[Dictionary], label: String, formula: String, points: int, effects: Array) -> void:
 	if points != 0:
-		rows.append({"label": label, "formula": formula, "points": points})
+		rows.append({"label": label, "formula": formula, "points": points, "description": _row_description(effects)})
 
-func _append_count_bonus(rows: Array[Dictionary], label: String, count: int, rate: int) -> void:
-	_append_bonus(rows, label, "%d × %d" % [count, rate], count * rate)
+func _append_count_bonus(rows: Array[Dictionary], label: String, count: int, rate: int, effects: Array) -> void:
+	_append_bonus(rows, label, "%d × %d" % [count, rate], count * rate, effects)
 
-func _append_factor(rows: Array[Dictionary], label: String, formula: String, increase: float) -> void:
+func _append_factor(rows: Array[Dictionary], label: String, formula: String, increase: float, effects: Array) -> void:
 	if increase > 0.0:
-		rows.append({"label": label, "formula": formula, "factor": 1.0 + increase})
+		rows.append({"label": label, "formula": formula, "factor": 1.0 + increase, "description": _row_description(effects)})
+
+# 内訳の行の説明。得点のルールと、その行に効いている取得済みの報酬を並べる。
+func _row_description(effects: Array) -> String:
+	var lines: Array[String] = []
+	for effect in effects:
+		if GameConfig.SCORE_RULE_DESCRIPTIONS.has(effect):
+			lines.append(GameConfig.SCORE_RULE_DESCRIPTIONS[effect])
+	for entry in GameState.reward_counts(state.selected_rewards):
+		var definition := GameConfig.reward_definition(entry[0])
+		if effects.has(definition.get("effect", "")) and definition.get("category", current_prompt.get("category", "")) == current_prompt.get("category", ""):
+			lines.append("%s: %s" % [GameState.reward_label(entry[0], entry[1]), definition["description"]])
+	return "\n".join(lines)
 
 func _count_characters(text: String, characters: String) -> int:
 	var count := 0

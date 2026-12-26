@@ -104,6 +104,7 @@ func _init() -> void:
 	_test_reward_choices()
 	_test_multipliers()
 	_test_new_bonuses()
+	_test_row_descriptions()
 	_test_reward_reselection()
 	_test_difficulty_and_rank()
 	_test_records()
@@ -273,6 +274,29 @@ func _test_multipliers() -> void:
 	proverb.current_prompt["category"] = "ことわざ"
 	_assert(_factors(proverb).size() == 1, "category multiplier should apply to its category")
 	_assert(GameConfig.score_tier(499).is_empty() and GameConfig.score_tier(500)["level"] == 1 and GameConfig.score_tier(1000000)["level"] == 4, "score tiers should follow the points")
+
+func _test_row_descriptions() -> void:
+	var rewards: Array[String] = []
+	for definition in GameConfig.REWARD_DEFINITIONS:
+		rewards.append(definition["name"])
+	rewards.append(GameConfig.SCORE_MULTIPLIER_REWARD)
+	var game := _game_with_prompt("じっしゃかいし", "jisshakaishi", rewards)
+	game.current_prompt["category"] = "ことわざ"
+	game.roll_chance = func() -> float: return 0.0
+	game.state.streak = 5
+	game.state.solved_count = 4
+	game.state.remaining_time = 5.0
+	game.state.current_set = 2
+	game.state.prompt_time = 1.0
+	game.submit_answer(game.primary_answer())
+	var descriptions := {}
+	for row in game.state.pending_score["rows"]:
+		descriptions[row["label"]] = row["description"]
+		_assert(not String(row["description"]).is_empty(), "every score row should have a description: %s" % row["label"])
+	_assert(descriptions.size() == 20, "every row except the opening bonus should appear in this setup")
+	_assert(descriptions["スコア倍率"].begins_with("スコア倍率×2: "), "row descriptions should show the owned count")
+	_assert(descriptions["会心の一撃！"].contains(GameConfig.CRITICAL_POWER_REWARD), "row descriptions should list every related reward")
+	_assert(descriptions["お題の分類"].contains(GameConfig.PROVERB_REWARD) and not descriptions["お題の分類"].contains(GameConfig.LIFE_REWARD), "category rows should only explain the matching reward")
 
 func _test_new_bonuses() -> void:
 	_assert(_total_for(_game_with_prompt("でんぱ", "denpa", [GameConfig.VOICED_REWARD])) == 150, "voiced bonus should count both kinds of marks")
