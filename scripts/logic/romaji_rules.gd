@@ -4,13 +4,36 @@ extends RefCounted
 func accepted_answers_for_prompt(prompt: Dictionary) -> Array[String]:
 	var accepted: Array[String] = []
 	_append_unique(accepted, String(prompt.get("romaji", "")).to_lower())
-	for variant in _romanize_variants(String(prompt.get("kana", ""))):
+	var kana := String(prompt.get("kana", ""))
+	for variant in _romanize_variants(kana):
 		_append_unique(accepted, variant)
+	# お手本が助詞「は」をwaと表記するお題では、残りの部分の入力揺れもwaと組み合わせて受け付ける。
+	var reading := reading_for_romaji(kana, String(prompt.get("romaji", "")).to_lower())
+	if not reading.is_empty() and reading != kana:
+		for variant in _romanize_variants(reading):
+			_append_unique(accepted, variant)
 	var aliases = prompt.get("aliases", [])
 	if aliases is Array:
 		for alias in aliases:
 			_append_unique(accepted, String(alias).to_lower())
 	return accepted
+
+# お手本のローマ字に対応する読みを返す。助詞の「は」は「わ」に置き換え、対応する読みがなければ空文字を返す。
+# 語末の「ん」は、お手本ではnと表記できる。
+func reading_for_romaji(kana: String, romaji: String) -> String:
+	var readings: Array[String] = [""]
+	for character in kana:
+		var extended: Array[String] = []
+		for reading in readings:
+			extended.append(reading + character)
+			if character == "は":
+				extended.append(reading + "わ")
+		readings = extended
+	for reading in readings:
+		var variants := _romanize_variants(reading)
+		if variants.has(romaji) or (kana.ends_with("ん") and variants.has(romaji + "n")):
+			return reading
+	return ""
 
 func is_correct(answer: String, accepted_answers: Array[String]) -> bool:
 	return accepted_answers.has(answer.to_lower())
@@ -66,14 +89,13 @@ func _combine_variants(prefixes: Array, suffixes: Array[String]) -> Array[String
 
 func _small_tsu_variants(suffixes: Array[String]) -> Array[String]:
 	var variants: Array[String] = []
+	# お手本の続きには先に見つかった候補を使うため、一般的な子音の重ね打ちを先に並べる。
+	for suffix in suffixes:
+		if not suffix.is_empty() and not PromptDefinitions.VOWELS.has(suffix.substr(0, 1)):
+			_append_unique(variants, suffix.substr(0, 1) + suffix)
 	for suffix in suffixes:
 		for small_tsu in PromptDefinitions.SMALL_TSU_INPUTS:
 			_append_unique(variants, small_tsu + suffix)
-		if suffix.is_empty():
-			continue
-		var first_character := suffix.substr(0, 1)
-		if not PromptDefinitions.VOWELS.has(first_character):
-			_append_unique(variants, first_character + suffix)
 	return variants
 
 func _n_variants(suffixes: Array[String]) -> Array[String]:

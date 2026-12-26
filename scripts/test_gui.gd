@@ -1,116 +1,159 @@
 extends SceneTree
 
+const RECORD_PATH := "user://test_gui_records.cfg"
+const SCREENSHOT_PATH := "/tmp/rogue_type_gui.png"
+
 var failures: Array[String] = []
 var timed_out := false
 
 func _init() -> void:
 	create_timer(30.0).timeout.connect(_on_timeout)
+	DirAccess.remove_absolute(RECORD_PATH)
 	var main: Variant = preload("res://scenes/Main.tscn").instantiate()
+	main.records = RecordStore.new(RECORD_PATH)
 	root.add_child(main)
 	await process_frame
 	await process_frame
-	_assert(main.is_playing, "game should start in GUI mode")
+	_assert(main.title_screen.visible and not main.is_playing, "game should open on the title screen")
+	_press(main, KEY_RIGHT)
+	_assert(main.typing_game.difficulty_id == "normal", "arrow keys should change the difficulty")
+	_press(main, KEY_LEFT)
+	_press(main, KEY_M)
+	_assert(not main.sound.enabled and main.title_screen.sound_button.text.contains("オフ"), "M should turn the sound off")
+	_press(main, KEY_M)
+	_press(main, KEY_ENTER)
+	_assert(main.is_playing and not main.title_screen.visible, "Enter should start the game")
 	_assert(main.current_set == 1, "game should start at set 1")
 	_assert(main.stage_label.text.contains("STAGE 1/4"), "stage progress should be visible")
 	_assert(main.reward_effect_label.text == "報酬効果: なし", "reward effect should be visible")
-	_assert(main.state_label.text == "通常ステージ", "normal stage state should be visible")
-	main.current_prompt = {"kana": "し", "romaji": "shi"}
-	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
+	_assert(main.stage_label.text.contains("通常ステージ"), "normal stage state should be visible")
+	await process_frame
+	await process_frame
+	_assert(Rect2(Vector2.ZERO, main.size).encloses(main.content.get_node("Root").get_global_rect()), "the game screen should fit in the window")
+	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME), "timer should wait for the first key")
+	_set_prompt(main, "し", "shi")
 	main.solved_count = 0
 	await _type_text(main, "shi")
 	_assert(main.solved_count == 1, "correct input should be submitted automatically")
 	_assert(main.effect_counts.get("correct", 0) == 1, "correct effect should play once")
-	_assert(main.input_line_edit.text.is_empty(), "input should clear after automatic submission")
 	_assert(main.score_calculation.visible, "correct input should show score calculation")
 	_assert(main.typing_game.state.is_calculating_score, "correct input should pause for score confirmation")
 	var paused_time: float = main.remaining_time
 	main.typing_game.tick(1.0)
 	_assert(is_equal_approx(main.remaining_time, paused_time), "timer should pause during score calculation")
-	main.input_line_edit.text_submitted.emit(main.input_line_edit.text)
+	await _type_text(main, "a")
+	_assert(main.missed_count == 0, "keys during score calculation should be ignored")
+	_press(main, KEY_ENTER)
 	_assert(not main.score_calculation.visible, "Enter should close score calculation")
 	_assert(not main.typing_game.state.is_calculating_score, "Enter should confirm score calculation")
-	_assert(main.missed_count == 0, "Enter immediately after auto submission should not miss the next prompt")
+	_assert(main.typing_game.current_input.is_empty(), "input should clear for the next prompt")
+	_press(main, KEY_ENTER)
+	_assert(main.missed_count == 0, "Enter while typing should not be a miss")
+	_set_prompt(main, "ねこ", "neko")
+	var kana_event := _key_event(KEY_N)
+	kana_event.unicode = "み".unicode_at(0)
+	main._unhandled_input(kana_event)
+	_assert(main.typing_game.current_input == "n", "physical letters should work when the input method sends kana")
+	_press(main, KEY_BACKSPACE)
+	_assert(main.typing_game.current_input.is_empty(), "Backspace should erase a character")
+	_press(main, KEY_ESCAPE)
+	_assert(main.dialog.visible and not main.prompt_body.visible, "Escape should pause and hide the prompt")
+	paused_time = main.remaining_time
+	await create_timer(0.1).timeout
+	_assert(is_equal_approx(main.remaining_time, paused_time), "timer should stop while paused")
+	_press(main, KEY_ESCAPE)
+	_assert(not main.dialog.visible and main.prompt_body.visible and main.is_playing, "Escape should resume the game")
 	main.selected_rewards.append(GameConfig.MISS_RISK_REWARD)
 	var score_before_invalid_input: int = main.score
-	main._on_input_changed("x")
-	_assert(main.score == score_before_invalid_input + 25, "miss-risk reward should apply to invalid input")
-	_assert(main.input_line_edit.text.is_empty(), "invalid input after a new prompt should not restore the previous answer")
-	_assert(main.effect_counts.get("miss", 0) == 1, "miss effect should play once")
+	await _type_text(main, "xx")
+	_assert(main.score == score_before_invalid_input + main.typing_game._miss_reward(), "miss-risk reward should apply once to invalid input")
+	_assert(main.typing_game.current_input.is_empty(), "invalid input should not be kept")
+	_assert(main.missed_count == 2 and main.effect_counts.get("miss", 0) == 2, "every invalid key should count as a miss")
 	main._reset_effect()
 	main._play_effect("correct", "先行演出")
 	main._play_effect("streak", "新しい演出")
 	_assert(main.effect_label.text == "先行演出", "a queued effect should not replace the active effect")
-	await create_timer(0.75).timeout
+	await _wait_effect_change(main, "先行演出")
 	_assert(main.effect_label.text == "新しい演出", "queued effects should play after the active effect")
-	await create_timer(0.75).timeout
+	await _wait_effect_change(main, "新しい演出")
 	_assert(main.effect_label.text.is_empty(), "queued effects should clear after playing")
 	main.start_game()
-	_assert(main.effect_label.text.is_empty(), "restarting should clear the effect text")
-	_assert(main.effect_label.modulate == Color.WHITE, "restarting should reset effect opacity")
-	_assert(main.effect_label.scale == Vector2.ONE, "restarting should reset effect scale")
+	_assert_effect_reset(main, "restarting")
 	main.typing_game.state.target_score = 500
 	main._finish_game()
 	_assert(main.typing_game.state.retry_available, "failed set should expose retry state")
-	_assert(main.restart_button.text == "このステージを再挑戦", "failed set should offer stage retry")
+	_assert(main.dialog.visible and main.dialog.primary_button.text.contains("このステージを再挑戦"), "failed set should offer stage retry")
 	_assert(main.effect_label.text == "STAGE FAILED", "failed set should show its effect")
-	main._restart_or_retry()
-	_assert(main.is_playing, "retry action should restart the current set")
-	_assert(main.restart_button.text == "もう一度遊ぶ", "retry should restore the restart button label")
-	_assert(main.effect_label.text.is_empty(), "retry should clear the previous effect")
-	_assert(main.effect_label.modulate == Color.WHITE, "retry should reset effect opacity")
-	_assert(main.effect_label.scale == Vector2.ONE, "retry should reset effect scale")
+	_press(main, KEY_ENTER)
+	_assert(main.is_playing and not main.dialog.visible, "retry action should restart the current set")
+	_assert_effect_reset(main, "retry")
 	await create_timer(0.75).timeout
 	_assert(main.effect_label.text.is_empty(), "the previous effect tween should not clear a later effect after retry")
 	main.typing_game.state.target_score = 0
-	main.selected_rewards.append("ノーミス時のスコア加算")
+	main.selected_rewards.append(GameConfig.NO_MISS_REWARD)
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
+	_assert(main.reward_layer.available_rewards.size() == 3, "three rewards should be offered")
+	await process_frame
+	await process_frame
+	for button in main.reward_layer.buttons:
+		_assert(Rect2(Vector2.ZERO, main.size).encloses(button.get_global_rect()), "reward choices should fit in the window")
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.reward_overlay.visible and not main.is_playing, "Enter should not restart the game during reward selection")
-	_assert(main.state_label.text == "通常ステージ", "intermediate set should remain playable state")
-	_select_reward(main, "制限時間＋5秒")
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(SCREENSHOT_PATH)
+	_offer_reward(main, GameConfig.TIME_REWARD)
+	_press(main, KEY_1)
 	_assert(main.reward_effect_label.text.contains("制限時間＋5秒"), "reward effect should update after selection")
-	_assert(main.waiting_for_next_set, "reward selection should wait for input")
+	_assert(main.waiting_for_next_set and main.dialog.visible, "reward selection should wait for input")
 	_assert(main.effect_counts.get("reward", 0) == 1, "reward effect should play once")
 	_assert(not main.is_playing, "next set should not start before input")
-	main._unhandled_input(_key_event(KEY_ENTER))
+	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
+	_assert(main.stage_label.text.contains("中ボス"), "boss stage state should be visible")
 	main.typing_game.state.target_score = 100
 	main._finish_game()
 	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
-	main._unhandled_input(_key_event(KEY_ENTER))
+	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 2, "Enter should retry the failed set instead of restarting the game")
-	_assert(main._reward_stack_count("制限時間＋5秒") == 1, "Enter retry should keep selected rewards")
+	_assert(main._reward_stack_count(GameConfig.TIME_REWARD) == 1, "Enter retry should keep selected rewards")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
 	_assert(main.effect_counts.get("boss_defeat", 0) == 1, "a cleared boss set should play the defeat effect")
-	_assert(main.state_label.text == "中ボス", "boss stage state should be visible")
-	_select_reward(main, "中ボス報酬")
-	_assert(main._reward_stack_count("中ボス報酬") == 1, "boss reward should be selectable on a boss set")
-	main._unhandled_input(_key_event(KEY_ENTER))
+	_offer_reward(main, GameConfig.BOSS_REWARD)
+	main.reward_layer.buttons[0].pressed.emit()
+	_assert(main._reward_stack_count(GameConfig.BOSS_REWARD) == 1, "boss reward should be selectable on a boss set")
+	_press(main, KEY_SPACE)
 	_assert(main.is_playing and main.current_set == 3, "boss reward selection should start the next set")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
-	_select_reward(main, "制限時間＋5秒")
+	_offer_reward(main, GameConfig.TIME_REWARD)
+	_press(main, KEY_1)
 	_assert(main.reward_effect_label.text.contains("制限時間＋5秒×2"), "stacked reward effect should update immediately")
-	_assert(main._reward_stack_count("制限時間＋5秒") == 2, "time reward should be selected twice")
-	main._unhandled_input(_key_event(KEY_ENTER))
+	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
 	main.typing_game.state.target_score = 100000
 	main._finish_game()
-	_assert(main.restart_button.text == "このステージを再挑戦", "failed final set should offer stage retry")
-	_assert(main.state_label.text == "失敗・再挑戦", "failed final set should show the failed state")
-	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.dialog.primary_button.text.contains("このステージを再挑戦"), "failed final set should offer stage retry")
+	_assert(main.game_result == "failed", "failed final set should show the failed state")
+	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 4, "Enter should retry the failed final set")
-	_assert(main.state_label.text == "中ボス", "retrying the final set should clear the failed state")
+	_assert(main.game_result.is_empty(), "retrying the final set should clear the failed state")
+	main.score += 1234
 	main.typing_game.state.target_score = 0
 	main._finish_game()
-	_assert(main.state_label.text == "クリア", "all cleared sets should show the final clear state")
+	_assert(main.game_result == "clear" and main.dialog.title_label.text.contains("全ステージクリア"), "all cleared sets should show the final result")
 	_assert(main.effect_counts.get("game_clear", 0) == 1, "the game clear effect should play once")
+	_assert(RecordStore.new(RECORD_PATH).best_score("easy") == 1234, "the best score should be saved on clear")
+	_press(main, KEY_T)
+	_assert(main.title_screen.visible and main.title_screen.best_label.text.contains("1234"), "the title should show the saved best score")
+	_press(main, KEY_ENTER)
+	_assert(main.is_playing and main.current_set == 1 and main.score == 0 and main.selected_rewards.is_empty(), "a new game should start from the title")
 	main.queue_free()
 	await process_frame
+	DirAccess.remove_absolute(RECORD_PATH)
 	timed_out = true
 	if failures.is_empty():
 		print("GUI smoke test passed.")
@@ -138,12 +181,28 @@ func _type_text(main: Variant, text: String) -> void:
 		main._unhandled_input(event)
 		await process_frame
 
-func _select_reward(main: Variant, reward_name: String) -> void:
-	for index in main.reward_layer.available_rewards.size():
-		if String(main.reward_layer.available_rewards[index].get("name", "")) == reward_name:
-			main._select_reward(index)
-			return
-	_assert(false, "reward should be available: %s" % reward_name)
+# 描画が遅い環境でも結果が変わらないよう、固定時間ではなく表示の切り替わりを待つ。
+func _wait_effect_change(main: Variant, current_text: String) -> void:
+	var deadline := Time.get_ticks_msec() + 5000
+	while main.effect_label.text == current_text and Time.get_ticks_msec() < deadline:
+		await process_frame
+
+func _press(main: Variant, code: Key) -> void:
+	main._unhandled_input(_key_event(code))
+
+func _set_prompt(main: Variant, kana: String, romaji: String) -> void:
+	main.current_prompt = {"kana": kana, "romaji": romaji}
+	main.current_answers = main._accepted_answers_for_prompt(main.current_prompt)
+
+# 候補は無作為に選ばれるため、確認したい報酬だけを提示し直す。
+func _offer_reward(main: Variant, reward_name: String) -> void:
+	var choices := GameConfig.REWARD_DEFINITIONS.filter(func(definition): return definition["name"] == reward_name)
+	main.reward_layer.show_selection("", main.selected_rewards, choices)
+
+func _assert_effect_reset(main: Variant, action: String) -> void:
+	_assert(main.effect_label.text.is_empty(), "%s should clear the effect text" % action)
+	_assert(main.effect_label.modulate == Color.WHITE, "%s should reset effect opacity" % action)
+	_assert(main.effect_label.scale == Vector2.ONE, "%s should reset effect scale" % action)
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:

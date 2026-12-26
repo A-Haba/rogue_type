@@ -10,6 +10,19 @@ var missed_count := 0
 var set_missed_count := 0
 var submitted_count := 0
 var set_submitted_count := 0
+var typed_count := 0
+var set_typed_count := 0
+var play_time := 0.0
+var set_play_time := 0.0
+var max_streak := 0
+var set_max_streak := 0
+var retry_count := 0
+var timer_started := false
+var is_paused := false
+var miss_reward_used := false
+var streak_guards_used := 0
+var recovered_time := 0.0
+var last_no_miss_bonus := 0
 var current_set := 1
 var selected_rewards: Array[String] = []
 var is_playing := false
@@ -35,6 +48,19 @@ func reset() -> void:
 	set_missed_count = 0
 	submitted_count = 0
 	set_submitted_count = 0
+	typed_count = 0
+	set_typed_count = 0
+	play_time = 0.0
+	set_play_time = 0.0
+	max_streak = 0
+	set_max_streak = 0
+	retry_count = 0
+	timer_started = false
+	is_paused = false
+	miss_reward_used = false
+	streak_guards_used = 0
+	recovered_time = 0.0
+	last_no_miss_bonus = 0
 	current_set = 1
 	selected_rewards.clear()
 	is_playing = true
@@ -49,6 +75,32 @@ func reset() -> void:
 	stage_clears = 0
 	last_reward = ""
 	retry_available = false
+
+# ステージ開始時の累計値を控える。restore_stage_start()と対で保つ。
+func save_stage_start() -> void:
+	set_start_score = score
+	set_solved_count = solved_count
+	set_missed_count = missed_count
+	set_submitted_count = submitted_count
+	set_typed_count = typed_count
+	set_play_time = play_time
+	set_max_streak = max_streak
+
+func restore_stage_start() -> void:
+	score = set_start_score
+	solved_count = set_solved_count
+	missed_count = set_missed_count
+	submitted_count = set_submitted_count
+	typed_count = set_typed_count
+	play_time = set_play_time
+	max_streak = set_max_streak
+
+func accuracy_percent() -> int:
+	var attempts := typed_count + missed_count
+	return 100 if attempts == 0 else int(round(float(typed_count) / attempts * 100.0))
+
+func keys_per_minute() -> int:
+	return 0 if play_time <= 0.0 else int(round(typed_count / play_time * 60.0))
 
 func reward_stack_count(reward_name: String) -> int:
 	return selected_rewards.count(reward_name)

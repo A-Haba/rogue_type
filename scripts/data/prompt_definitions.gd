@@ -3,12 +3,13 @@ extends RefCounted
 
 const PROMPTS := PromptsEasy.PROMPTS + PromptsMedium.PROMPTS + PromptsHard.PROMPTS
 
+# 出題する難易度の範囲はGameConfig.STAGE_DEFINITIONSで決める。
 static func for_set(set_number: int) -> Array:
+	var stage := GameConfig.stage_definition(set_number)
 	var result: Array = []
 	for prompt in PROMPTS:
-		# 後半ほど難しいお題を出し、最終セットでは全問を解禁する。
-		var difficulty_limit := mini(maxi(set_number - 1, 1), 3)
-		if int(prompt.get("difficulty", 1)) <= difficulty_limit:
+		var difficulty := int(prompt.get("difficulty", 1))
+		if difficulty >= int(stage["min_difficulty"]) and difficulty <= int(stage["max_difficulty"]):
 			result.append(prompt)
 	return result if not result.is_empty() else PROMPTS.duplicate()
 
@@ -42,7 +43,8 @@ const MONOGRAPH_ROMAJI := {
 	"ば": ["ba"], "び": ["bi"], "ぶ": ["bu"], "べ": ["be"], "ぼ": ["bo"],
 	"ぱ": ["pa"], "ぴ": ["pi"], "ぷ": ["pu"], "ぺ": ["pe"], "ぽ": ["po"],
 	"ぁ": ["xa", "la"], "ぃ": ["xi", "li"], "ぅ": ["xu", "lu"], "ぇ": ["xe", "le"], "ぉ": ["xo", "lo"],
-	"ゃ": ["xya", "lya"], "ゅ": ["xyu", "lyu"], "ょ": ["xyo", "lyo"]
+	"ゃ": ["xya", "lya"], "ゅ": ["xyu", "lyu"], "ょ": ["xyo", "lyo"],
+	"ー": ["-"]
 }
 
 const SMALL_TSU_INPUTS := ["xtu", "ltu", "xtsu", "ltsu"]
