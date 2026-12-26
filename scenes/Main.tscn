@@ -1,8 +1,12 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_script"]
 [ext_resource type="Theme" path="res://theme/app_theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://scripts/ui/reward_layer.gd" id="3_reward_layer"]
+[ext_resource type="Script" path="res://scripts/ui/title_screen.gd" id="4_title"]
+[ext_resource type="Script" path="res://scripts/ui/dialog_panel.gd" id="5_dialog"]
+[ext_resource type="Script" path="res://scripts/ui/score_panel.gd" id="6_score"]
+[ext_resource type="Script" path="res://scripts/ui/sound_player.gd" id="7_sound"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -21,7 +25,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0666667, 0.0941176, 0.152941, 1)
+color = Color(0.0588, 0.0824, 0.153, 1)
+
+[node name="Sound" type="Node" parent="."]
+script = ExtResource("7_sound")
 
 [node name="Content" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -31,24 +38,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 64
-theme_override_constants/margin_top = 24
+theme_override_constants/margin_top = 28
 theme_override_constants/margin_right = 64
 theme_override_constants/margin_bottom = 24
 
 [node name="Root" type="VBoxContainer" parent="Content"]
 layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="TitleLabel" type="Label" parent="Content/Root"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.952941, 0.972549, 0.996078, 1)
-theme_override_font_sizes/font_size = 42
-text = "Rogue Type プロトタイプ"
-
-[node name="HelpLabel" type="Label" parent="Content/Root"]
-layout_mode = 2
-autowrap_mode = 3
-text = "かなで表示されるお題を、ローマ字で入力して Enter か送信ボタンで答える日本語タイピングゲームです。30秒×4セットで、セット間に報酬を選べます。"
+theme_override_constants/separation = 14
 
 [node name="GameHeader" type="HBoxContainer" parent="Content/Root"]
 layout_mode = 2
@@ -57,165 +53,352 @@ theme_override_constants/separation = 18
 [node name="StageLabel" type="Label" parent="Content/Root/GameHeader"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
 text = "STAGE 1/4"
 
-[node name="StateLabel" type="Label" parent="Content/Root/GameHeader"]
+[node name="TimeLabel" type="Label" parent="Content/Root/GameHeader"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "通常ステージ"
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+text = "30.0"
 
-[node name="RewardEffectLabel" type="Label" parent="Content/Root/GameHeader"]
+[node name="ScoreLabel" type="Label" parent="Content/Root/GameHeader"]
 layout_mode = 2
 size_flags_horizontal = 3
-autowrap_mode = 3
+theme_override_font_sizes/font_size = 28
 horizontal_alignment = 2
-text = "報酬効果: なし"
+text = "SCORE 0"
 
-[node name="HUDPanel" type="PanelContainer" parent="Content/Root"]
+[node name="TimeBar" type="ProgressBar" parent="Content/Root"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+max_value = 30.0
+step = 0.01
+value = 30.0
+show_percentage = false
+
+[node name="PromptPanel" type="PanelContainer" parent="Content/Root"]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="PanelMargin" type="MarginContainer" parent="Content/Root/HUDPanel"]
+[node name="PromptBody" type="VBoxContainer" parent="Content/Root/PromptPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 28
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 28
+theme_override_constants/separation = 10
+alignment = 1
 
-[node name="PanelBody" type="VBoxContainer" parent="Content/Root/HUDPanel/PanelMargin"]
+[node name="CategoryLabel" type="Label" parent="Content/Root/PromptPanel/PromptBody"]
 layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="StatusRow" type="HBoxContainer" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="TimeLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "残り時間: 60.0 秒"
-
-[node name="ScoreLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "スコア: 0  正答: 0  ミス: 0"
-
-[node name="StreakLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/StatusRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-horizontal_alignment = 2
-text = "連続正解: 0  正確さ: 100%"
-
-[node name="PromptTitleLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
-layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
 theme_override_font_sizes/font_size = 20
-text = "お題"
+text = "どうぶつ"
 
-[node name="CategoryLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+[node name="MeaningLabel" type="Label" parent="Content/Root/PromptPanel/PromptBody"]
 layout_mode = 2
-text = "目標スコア: 500  セット獲得: 0"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 32
+text = "猫"
 
-[node name="KanaLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+[node name="KanaLabel" type="Label" parent="Content/Root/PromptPanel/PromptBody"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.431373, 0.909804, 0.717647, 1)
-theme_override_font_sizes/font_size = 56
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.431, 0.91, 0.718, 1)
+theme_override_font_sizes/font_size = 60
 text = "ねこ"
 
-[node name="MeaningLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+[node name="ProgressLabel" type="RichTextLabel" parent="Content/Root/PromptPanel/PromptBody"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-text = "意味: 猫"
-
-[node name="RomajiHintLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
-layout_mode = 2
-text = "お手本: neko"
-
-[node name="ProgressLabel" type="RichTextLabel" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
-custom_minimum_size = Vector2(0, 72)
-layout_mode = 2
+theme_override_font_sizes/normal_font_size = 40
 bbcode_enabled = true
+text = "[center]neko[/center]"
 fit_content = true
 scroll_active = false
-text = "[color=#93c5fd]neko[/color]"
 
-[node name="InputRow" type="HBoxContainer" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+[node name="FeedbackLabel" type="Label" parent="Content/Root/PromptPanel/PromptBody"]
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-theme_override_constants/separation = 12
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 20
+text = "打ち始めるとタイマーが動きます。"
 
-[node name="InputLineEdit" type="LineEdit" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow"]
+[node name="TargetRow" type="HBoxContainer" parent="Content/Root"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="TargetLabel" type="Label" parent="Content/Root/TargetRow"]
+layout_mode = 2
+text = "目標まで 0 / 400"
+
+[node name="TargetBar" type="ProgressBar" parent="Content/Root/TargetRow"]
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "ここにローマ字を入力"
-clear_button_enabled = true
+size_flags_vertical = 4
+show_percentage = false
 
-[node name="SubmitButton" type="Button" parent="Content/Root/HUDPanel/PanelMargin/PanelBody/InputRow"]
-custom_minimum_size = Vector2(140, 0)
+[node name="StreakLabel" type="Label" parent="Content/Root/TargetRow"]
 layout_mode = 2
-text = "送信"
+text = "連続正解 0"
 
-[node name="FeedbackLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+[node name="FooterRow" type="HBoxContainer" parent="Content/Root"]
 layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="RewardEffectLabel" type="Label" parent="Content/Root/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = "報酬効果: なし"
 autowrap_mode = 3
-text = "ローマ字で入力してください。"
 
-[node name="EffectLabel" type="Label" parent="Content/Root/HUDPanel/PanelMargin/PanelBody"]
+[node name="HelpLabel" type="Label" parent="Content/Root/FooterRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.84, 0.35, 1)
-theme_override_font_sizes/font_size = 28
-horizontal_alignment = 1
-text = ""
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = "Esc: 一時停止"
 
-[node name="RestartButton" type="Button" parent="Content/Root"]
-custom_minimum_size = Vector2(0, 54)
-layout_mode = 2
-text = "もう一度遊ぶ"
-
-[node name="ScoreCalculation" type="PanelContainer" parent="."]
+[node name="ScoreCalculation" type="Control" parent="."]
 visible = false
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-offset_left = 80.0
-offset_top = 60.0
-offset_right = -80.0
-offset_bottom = -60.0
+script = ExtResource("6_score")
 
-[node name="Card" type="PanelContainer" parent="ScoreCalculation"]
+[node name="Dimmer" type="ColorRect" parent="ScoreCalculation"]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -330.0
-offset_top = -210.0
-offset_right = 330.0
-offset_bottom = 210.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.07, 0.82)
 
-[node name="Body" type="VBoxContainer" parent="ScoreCalculation/Card"]
+[node name="Center" type="CenterContainer" parent="ScoreCalculation"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="ScoreCalculation/Center"]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+
+[node name="Body" type="VBoxContainer" parent="ScoreCalculation/Center/Card"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="ScoreCalculation/Card/Body"]
+[node name="TitleLabel" type="Label" parent="ScoreCalculation/Center/Card/Body"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
+theme_override_font_sizes/font_size = 28
 text = "得点計算"
 
-[node name="Rows" type="VBoxContainer" parent="ScoreCalculation/Card/Body"]
+[node name="Rows" type="VBoxContainer" parent="ScoreCalculation/Center/Card/Body"]
 layout_mode = 2
+theme_override_constants/separation = 6
 
-[node name="TotalLabel" type="Label" parent="ScoreCalculation/Card/Body"]
+[node name="TotalLabel" type="Label" parent="ScoreCalculation/Center/Card/Body"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
-text = "このお題の得点 0"
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+theme_override_font_sizes/font_size = 40
+text = "+0"
 
-[node name="ContinueButton" type="Button" parent="ScoreCalculation/Card/Body"]
-custom_minimum_size = Vector2(0, 48)
+[node name="ContinueButton" type="Button" parent="ScoreCalculation/Center/Card/Body"]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
+focus_mode = 0
 text = "次のお題へ (Enter / Space)"
+
+[node name="Dialog" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("5_dialog")
+
+[node name="Dimmer" type="ColorRect" parent="Dialog"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.07, 0.82)
+
+[node name="Center" type="CenterContainer" parent="Dialog"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="Dialog/Center"]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+
+[node name="Body" type="VBoxContainer" parent="Dialog/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="TitleLabel" type="Label" parent="Dialog/Center/Card/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 40
+text = "一時停止"
+
+[node name="MessageLabel" type="Label" parent="Dialog/Center/Card/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 20
+text = ""
+autowrap_mode = 3
+
+[node name="Rows" type="GridContainer" parent="Dialog/Center/Card/Body"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 8
+
+[node name="Buttons" type="HBoxContainer" parent="Dialog/Center/Card/Body"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="PrimaryButton" type="Button" parent="Dialog/Center/Card/Body/Buttons"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.0
+focus_mode = 0
+text = "再開 (Enter)"
+
+[node name="SecondaryButton" type="Button" parent="Dialog/Center/Card/Body/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "タイトルへ (T)"
+
+[node name="TitleScreen" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_title")
+
+[node name="Background" type="ColorRect" parent="TitleScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0588, 0.0824, 0.153, 1)
+
+[node name="Center" type="CenterContainer" parent="TitleScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Body" type="VBoxContainer" parent="TitleScreen/Center"]
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="TitleLabel" type="Label" parent="TitleScreen/Center/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.431, 0.91, 0.718, 1)
+theme_override_font_sizes/font_size = 76
+text = "Rogue Type"
+
+[node name="SubtitleLabel" type="Label" parent="TitleScreen/Center/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+text = "報酬を重ねて突き進む、日本語タイピング"
+
+[node name="HelpLabel" type="Label" parent="TitleScreen/Center/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 20
+text = "かなのお題をローマ字で入力すると、打ち終えた時点で得点になります。
+制限時間内に目標スコアを超え、報酬を選びながら全4ステージを突破しましょう。"
+
+[node name="DifficultyButtons" type="HBoxContainer" parent="TitleScreen/Center/Body"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="EasyButton" type="Button" parent="TitleScreen/Center/Body/DifficultyButtons"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "やさしい"
+
+[node name="NormalButton" type="Button" parent="TitleScreen/Center/Body/DifficultyButtons"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "ふつう"
+
+[node name="HardButton" type="Button" parent="TitleScreen/Center/Body/DifficultyButtons"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "むずかしい"
+
+[node name="DifficultyLabel" type="Label" parent="TitleScreen/Center/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 20
+text = ""
+
+[node name="BestLabel" type="Label" parent="TitleScreen/Center/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+text = "ベストスコア なし"
+
+[node name="StartButton" type="Button" parent="TitleScreen/Center/Body"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "スタート (Enter)"
+
+[node name="SoundButton" type="Button" parent="TitleScreen/Center/Body"]
+layout_mode = 2
+focus_mode = 0
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 18
+text = "効果音: オン (M)"
 
 [node name="RewardLayer" type="CanvasLayer" parent="."]
 layer = 10
@@ -228,7 +411,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 1
+theme = ExtResource("2_theme")
 
 [node name="Dimmer" type="ColorRect" parent="RewardLayer/Overlay"]
 layout_mode = 1
@@ -239,53 +422,219 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.02, 0.03, 0.07, 0.88)
 
-[node name="RewardCard" type="PanelContainer" parent="RewardLayer/Overlay"]
-custom_minimum_size = Vector2(720, 0)
+[node name="Center" type="CenterContainer" parent="RewardLayer/Overlay"]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -360.0
-offset_top = -180.0
-offset_right = 360.0
-offset_bottom = 180.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="RewardPanel" type="VBoxContainer" parent="RewardLayer/Overlay/RewardCard"]
+[node name="RewardCard" type="PanelContainer" parent="RewardLayer/Overlay/Center"]
+custom_minimum_size = Vector2(1040, 0)
 layout_mode = 2
-theme_override_constants/separation = 12
 
-[node name="RewardStatusLabel" type="Label" parent="RewardLayer/Overlay/RewardCard/RewardPanel"]
+[node name="RewardPanel" type="VBoxContainer" parent="RewardLayer/Overlay/Center/RewardCard"]
 layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="RewardStatusLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 28
 text = "報酬を選択してください。"
 
-[node name="RewardHistoryLabel" type="Label" parent="RewardLayer/Overlay/RewardCard/RewardPanel"]
+[node name="RewardButtons" type="HBoxContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
 layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Choice1" type="Button" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons"]
+custom_minimum_size = Vector2(300, 230)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice1"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 14
+
+[node name="Body" type="VBoxContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice1/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="KeyLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice1/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = "1"
+
+[node name="NameLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice1/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+theme_override_font_sizes/font_size = 24
+text = ""
+autowrap_mode = 3
+
+[node name="DescriptionLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice1/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 20
+text = ""
+autowrap_mode = 1
+
+[node name="OwnedLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice1/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = ""
+
+[node name="Choice2" type="Button" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons"]
+custom_minimum_size = Vector2(300, 230)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice2"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 14
+
+[node name="Body" type="VBoxContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice2/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="KeyLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice2/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = "2"
+
+[node name="NameLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice2/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+theme_override_font_sizes/font_size = 24
+text = ""
+autowrap_mode = 3
+
+[node name="DescriptionLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice2/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 20
+text = ""
+autowrap_mode = 1
+
+[node name="OwnedLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice2/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = ""
+
+[node name="Choice3" type="Button" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons"]
+custom_minimum_size = Vector2(300, 230)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice3"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 14
+
+[node name="Body" type="VBoxContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice3/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="KeyLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice3/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = "3"
+
+[node name="NameLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice3/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+theme_override_font_sizes/font_size = 24
+text = ""
+autowrap_mode = 3
+
+[node name="DescriptionLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice3/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 20
+text = ""
+autowrap_mode = 1
+
+[node name="OwnedLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons/Choice3/Margin/Body"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = ""
+
+[node name="RewardHistoryLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
 text = "取得済み: なし"
+autowrap_mode = 3
 
-[node name="RewardButtons" type="HBoxContainer" parent="RewardLayer/Overlay/RewardCard/RewardPanel"]
+[node name="RewardHelpLabel" type="Label" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
+theme_override_font_sizes/font_size = 18
+text = "1〜3キー、または ←→ と Enter で選択"
 
-[node name="BaseScoreButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "基礎スコア加算"
+[node name="EffectLayer" type="CanvasLayer" parent="."]
+layer = 20
 
-[node name="TimeButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "制限時間＋5秒"
-
-[node name="NoMissButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "ノーミス時のスコア加算"
-
-[node name="ComboButton" type="Button" parent="RewardLayer/Overlay/RewardCard/RewardPanel/RewardButtons"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "連続正解ボーナス"
+[node name="EffectLabel" type="Label" parent="EffectLayer"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 24.0
+offset_bottom = 84.0
+grow_horizontal = 2
+theme = ExtResource("2_theme")
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.07, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 44
+horizontal_alignment = 1
+mouse_filter = 2

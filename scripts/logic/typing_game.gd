@@ -3,11 +3,12 @@ extends RefCounted
 
 var state := GameState.new()
 var rules := RomajiRules.new()
-var current_index := -1
 var current_prompt: Dictionary = {}
 var current_answers: Array[String] = []
+var current_input := ""
+var difficulty_id := GameConfig.DEFAULT_DIFFICULTY
 var all_sets_cleared := true
-var prompt_pool: Array = []
+var prompt_queue: Array = []
 var set_results: Dictionary = {}
 
 func start() -> void:
@@ -15,8 +16,30 @@ func start() -> void:
 	all_sets_cleared = true
 	set_results.clear()
 	state.reset()
-	prompt_pool = PromptDefinitions.for_set(state.current_set)
+	current_prompt = {}
+	_begin_stage()
+
+# 開始・次セット・再挑戦で共通の、ステージ単位の初期化。
+func _begin_stage() -> void:
+	state.target_score = GameConfig.target_score(state.current_set, difficulty_id)
+	state.remaining_time = stage_time(state.current_set)
+	state.timer_started = false
+	state.is_paused = false
+	state.is_calculating_score = false
+	state.pending_score.clear()
+	state.streak_guards_used = 0
+	state.recovered_time = 0.0
+	state.last_no_miss_bonus = 0
+	state.waiting_for_next_set = false
+	state.retry_available = false
+	state.game_result = ""
+	state.stage_status = "playing"
+	state.is_playing = true
+	prompt_queue.clear()
 	_next_prompt()
+
+func stage_time(set_number: int) -> float:
+	return float(GameConfig.stage_definition(set_number)["time"]) + _effect_amount("time")
 
 func is_boss_set() -> bool:
 	return bool(GameConfig.stage_definition(state.current_set).get("boss", false))
@@ -42,8 +65,9 @@ func boss_defeated() -> bool:
 	return is_boss_set() and set_score() >= state.target_score
 
 func tick(delta: float) -> bool:
-	if not state.is_playing or state.is_calculating_score:
+	if not state.is_playing or state.is_calculating_score or state.is_paused or not state.timer_started:
 		return false
+	state.play_time += minf(delta, state.remaining_time)
 	state.remaining_time = max(state.remaining_time - delta, 0.0)
 	return state.remaining_time <= 0.0
 
@@ -57,10 +81,40 @@ func resolve_timeout() -> String:
 		state.game_result = ""
 	return state.game_result
 
-func register_miss() -> void:
+func set_paused(paused: bool) -> void:
+	state.is_paused = paused and state.is_playing and not state.is_calculating_score
+
+# 1文字の入力を判定する。戻り値は "ignored" / "miss" / "progress" / "complete"。
+# "complete" のときは、呼び出し元がsubmit_answer(current_input)で確定する。
+func input_character(character: String) -> String:
+	if not state.is_playing or state.is_calculating_score or state.is_paused or current_prompt.is_empty():
+		return "ignored"
+	state.timer_started = true
+	var next_input := current_input + character.to_lower()
+	if not is_valid_prefix(next_input):
+		register_miss()
+		return "miss"
+	current_input = next_input
+	state.typed_count += 1
+	return "complete" if is_correct_answer(current_input) else "progress"
+
+func erase_character() -> void:
+	if not state.is_playing or state.is_calculating_score or state.is_paused or current_input.is_empty():
+		return
+	current_input = current_input.left(-1)
+	state.typed_count -= 1
+
+func register_miss(grants_reward: bool = true) -> void:
 	state.missed_count += 1
-	state.streak = 0
-	state.score += _miss_reward()
+	if state.streak > 0:
+		if state.streak_guards_used < int(_effect_amount("streak_guard")):
+			state.streak_guards_used += 1
+		else:
+			state.streak = 0
+	# 誤ったキーの連打で得点を稼げないよう、ミス報酬は1つのお題につき1回だけ与える。
+	if grants_reward and not state.miss_reward_used:
+		state.miss_reward_used = true
+		state.score += _miss_reward()
 
 func submit_answer(answer: String) -> Dictionary:
 	if state.is_calculating_score:
@@ -68,7 +122,8 @@ func submit_answer(answer: String) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
 	var expected := primary_answer()
 	if normalized.is_empty():
-		register_miss()
+		# 空欄の連続送信で得点を稼げないよう、ミス報酬は与えない。
+		register_miss(false)
 		return {"correct": false, "empty": true, "expected": expected}
 	state.submitted_count += 1
 	if not rules.is_correct(normalized, current_answers):
@@ -77,24 +132,40 @@ func submit_answer(answer: String) -> Dictionary:
 	state.solved_count += 1
 	var rows: Array[Dictionary] = []
 	var base_points := GameConfig.BASE_SCORE + int(_effect_amount("flat_score"))
-	rows.append({"label": "基礎点", "formula": "%d + 報酬 %d" % [GameConfig.BASE_SCORE, int(_effect_amount("flat_score"))], "points": base_points})
-	var streak_points := int(state.streak * GameConfig.STREAK_SCORE * (1 + _effect_amount("combo")))
-	rows.append({"label": "連続正解ボーナス", "formula": "%d × %d × (1 + %.0f)" % [state.streak, GameConfig.STREAK_SCORE, _effect_amount("combo")], "points": streak_points})
-	var character_points := _character_bonus()
-	rows.append({"label": "特定文字ボーナス", "formula": "+%d" % character_points, "points": character_points})
-	var boss_points := 0
+	rows.append({"label": "基礎点", "formula": "%d + %d" % [GameConfig.BASE_SCORE, base_points - GameConfig.BASE_SCORE] if base_points != GameConfig.BASE_SCORE else "", "points": base_points})
+	var length_rate := GameConfig.LENGTH_SCORE + int(_effect_amount("length"))
+	var bonus_characters := maxi(String(current_prompt.get("kana", "")).length() - GameConfig.LENGTH_FREE_CHARACTERS, 0)
+	_append_bonus(rows, "文字数ボーナス", "%d文字 × %d" % [bonus_characters, length_rate], bonus_characters * length_rate)
+	var streak_rate := GameConfig.STREAK_SCORE * (1 + int(_effect_amount("combo")))
+	_append_bonus(rows, "連続正解ボーナス", "%d × %d" % [state.streak, streak_rate], state.streak * streak_rate)
+	if state.missed_count == state.set_missed_count:
+		_append_bonus(rows, "ノーミス強化", "", int(_effect_amount("no_miss_boost")))
+	_append_bonus(rows, "特定文字ボーナス", "", _character_bonus())
+	if state.remaining_time <= GameConfig.FINAL_SPURT_TIME:
+		_append_bonus(rows, "ラストスパート", "", int(_effect_amount("final_spurt")))
 	if is_boss_set():
-		boss_points = int(_effect_amount("boss_score"))
-		if boss_points != 0:
-			rows.append({"label": "中ボスボーナス", "formula": "+%d" % boss_points, "points": boss_points})
-	var subtotal := base_points + streak_points + character_points + boss_points
+		_append_bonus(rows, "中ボスボーナス", "", int(_effect_amount("boss_score")))
+	var subtotal := 0
+	for row in rows:
+		subtotal += int(row["points"])
 	var multiplier := _effect_amount("score_multiplier")
 	var total := int(round(subtotal * (1.0 + multiplier)))
-	rows.append({"label": "倍率", "formula": "%d × (1 + %.0f%%)" % [subtotal, multiplier * 100.0], "points": total - subtotal})
+	_append_bonus(rows, "スコア倍率", "%d × %.0f%%" % [subtotal, multiplier * 100.0], total - subtotal)
 	state.pending_score = {"rows": rows, "total": total}
 	state.is_calculating_score = true
 	state.streak += 1
+	state.max_streak = maxi(state.max_streak, state.streak)
+	_recover_time()
 	return {"correct": true, "empty": false, "expected": expected, "score": state.pending_score}
+
+func _append_bonus(rows: Array[Dictionary], label: String, formula: String, points: int) -> void:
+	if points != 0:
+		rows.append({"label": label, "formula": formula, "points": points})
+
+func _recover_time() -> void:
+	var recovery := minf(_effect_amount("time_recovery"), GameConfig.TIME_RECOVERY_LIMIT - state.recovered_time)
+	state.recovered_time += recovery
+	state.remaining_time += recovery
 
 func confirm_score() -> void:
 	if not state.is_calculating_score:
@@ -110,30 +181,26 @@ func finish_set() -> void:
 	var submissions_in_set := state.submitted_count - state.set_submitted_count
 	var missed_in_set := state.missed_count - state.set_missed_count
 	if submissions_in_set > 0 and missed_in_set == 0:
-		state.score += int(_effect_amount("no_miss"))
-		state.score += int(_effect_amount("no_miss_boost"))
+		state.last_no_miss_bonus = int(_effect_amount("no_miss"))
+		state.score += state.last_no_miss_bonus
 
 func start_next_set() -> void:
-	state.waiting_for_next_set = false
-	state.retry_available = false
 	state.current_set += 1
-	state.set_start_score = state.score
-	var definition := GameConfig.stage_definition(state.current_set)
-	state.target_score = int(definition["target"])
-	state.set_missed_count = state.missed_count
-	state.set_submitted_count = state.submitted_count
-	state.remaining_time = float(definition["time"]) + _effect_amount("time")
-	state.is_playing = true
-	state.stage_status = "playing"
-	prompt_pool = PromptDefinitions.for_set(state.current_set)
-	_next_prompt()
+	state.save_stage_start()
+	_begin_stage()
+
+# 取得上限に達していない報酬から、重複なしで提示する候補を選ぶ。
+func roll_reward_choices() -> Array:
+	var candidates: Array = []
+	for definition in GameConfig.reward_definitions(is_boss_set()):
+		if state.can_select_reward(String(definition["name"]), state.current_set, GameConfig.BOSS_SETS):
+			candidates.append(definition)
+	candidates.shuffle()
+	return candidates.slice(0, GameConfig.REWARD_CHOICE_COUNT)
 
 func add_reward(reward_name: String) -> bool:
 	if not state.can_select_reward(reward_name, state.current_set, GameConfig.BOSS_SETS):
 		return false
-	for reward in GameConfig.REWARD_DEFINITIONS:
-		if String(reward.get("name", "")) == reward_name and bool(reward.get("boss_only", false)) and not is_boss_set():
-			return false
 	state.selected_rewards.append(reward_name)
 	state.last_reward = reward_name
 	state.waiting_for_next_set = true
@@ -159,18 +226,10 @@ func _character_bonus() -> int:
 	return 0
 
 func retry_stage() -> void:
-	state.score = state.set_start_score
+	state.restore_stage_start()
 	state.streak = 0
-	state.missed_count = state.set_missed_count
-	state.submitted_count = state.set_submitted_count
-	var definition := GameConfig.stage_definition(state.current_set)
-	state.remaining_time = float(definition["time"]) + _effect_amount("time")
-	state.retry_available = false
-	state.stage_status = "playing"
-	state.is_playing = true
-	state.is_calculating_score = false
-	state.pending_score.clear()
-	_next_prompt()
+	state.retry_count += 1
+	_begin_stage()
 
 func is_correct_answer(answer: String) -> bool:
 	return rules.is_correct(answer, current_answers)
@@ -178,20 +237,20 @@ func is_correct_answer(answer: String) -> bool:
 func is_valid_prefix(text: String) -> bool:
 	return rules.is_valid_prefix(text, current_answers)
 
+func reference_answer() -> String:
+	return rules.reference_answer(current_input, current_prompt, current_answers)
+
 func primary_answer() -> String:
 	return String(current_prompt.get("romaji", "")).to_lower()
 
+# 出題候補を混ぜて順に出し、一巡するまで同じお題を繰り返さない。
 func _next_prompt() -> void:
-	if prompt_pool.is_empty():
-		prompt_pool = PromptDefinitions.for_set(state.current_set)
-	if prompt_pool.is_empty():
-		current_prompt = {}
-		current_answers = []
-		return
-	var new_index := randi() % prompt_pool.size()
-	if prompt_pool.size() > 1:
-		while new_index == current_index:
-			new_index = randi() % prompt_pool.size()
-	current_index = new_index
-	current_prompt = prompt_pool[current_index]
+	if prompt_queue.is_empty():
+		prompt_queue = PromptDefinitions.for_set(state.current_set)
+		prompt_queue.shuffle()
+		if prompt_queue.size() > 1 and prompt_queue.back() == current_prompt:
+			prompt_queue.push_front(prompt_queue.pop_back())
+	current_prompt = prompt_queue.pop_back()
 	current_answers = rules.accepted_answers_for_prompt(current_prompt)
+	current_input = ""
+	state.miss_reward_used = false
