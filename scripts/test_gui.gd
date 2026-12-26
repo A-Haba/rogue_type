@@ -55,6 +55,7 @@ func _init() -> void:
 	_assert(main.effect_label.text == "STAGE FAILED", "failed set should show its effect")
 	main._restart_or_retry()
 	_assert(main.is_playing, "retry action should restart the current set")
+	_assert(main.restart_button.text == "もう一度遊ぶ", "retry should restore the restart button label")
 	_assert(main.effect_label.text.is_empty(), "retry should clear the previous effect")
 	_assert(main.effect_label.modulate == Color.WHITE, "retry should reset effect opacity")
 	_assert(main.effect_label.scale == Vector2.ONE, "retry should reset effect scale")
@@ -65,6 +66,8 @@ func _init() -> void:
 	main._finish_game()
 	_assert(main.score == 0, "no-miss reward should not apply when no answer was attempted")
 	_assert(main.reward_overlay.visible, "reward overlay should appear after a set")
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.reward_overlay.visible and not main.is_playing, "Enter should not restart the game during reward selection")
 	_assert(main.state_label.text == "通常ステージ", "intermediate set should remain playable state")
 	_select_reward(main, "制限時間＋5秒")
 	_assert(main.reward_effect_label.text.contains("制限時間＋5秒"), "reward effect should update after selection")
@@ -76,7 +79,9 @@ func _init() -> void:
 	main.typing_game.state.target_score = 100
 	main._finish_game()
 	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
-	main._restart_or_retry()
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.is_playing and main.current_set == 2, "Enter should retry the failed set instead of restarting the game")
+	_assert(main._reward_stack_count("制限時間＋5秒") == 1, "Enter retry should keep selected rewards")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
 	_assert(main.effect_counts.get("boss_defeat", 0) == 1, "a cleared boss set should play the defeat effect")
@@ -93,6 +98,13 @@ func _init() -> void:
 	main._unhandled_input(_key_event(KEY_ENTER))
 	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
+	main.typing_game.state.target_score = 100000
+	main._finish_game()
+	_assert(main.restart_button.text == "このステージを再挑戦", "failed final set should offer stage retry")
+	_assert(main.state_label.text == "失敗・再挑戦", "failed final set should show the failed state")
+	main._unhandled_input(_key_event(KEY_ENTER))
+	_assert(main.is_playing and main.current_set == 4, "Enter should retry the failed final set")
+	_assert(main.state_label.text == "中ボス", "retrying the final set should clear the failed state")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
 	_assert(main.state_label.text == "クリア", "all cleared sets should show the final clear state")

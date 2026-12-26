@@ -67,6 +67,26 @@ func _init() -> void:
 	_assert(miss_game.state.score == 25, "miss-risk reward should apply to wrong answers")
 	miss_game.register_miss()
 	_assert(miss_game.state.score == 50, "miss-risk reward should apply to input errors")
+	miss_game.submit_answer("")
+	_assert(miss_game.state.score == 50, "miss-risk reward should not apply to empty submissions")
+	_assert(miss_game.state.missed_count == 3, "empty submissions should still count as misses")
+	var retry_game := TypingGame.new()
+	retry_game.start()
+	retry_game.submit_answer(retry_game.primary_answer())
+	retry_game.confirm_score()
+	retry_game.start_next_set()
+	retry_game.submit_answer(retry_game.primary_answer())
+	retry_game.confirm_score()
+	retry_game.submit_answer("x")
+	retry_game.retry_stage()
+	_assert(retry_game.state.solved_count == 1, "retry should restore the solved count from the start of the set")
+	_assert(retry_game.state.missed_count == 0, "retry should restore the missed count from the start of the set")
+	for prompt in PromptDefinitions.PROMPTS:
+		var kana := String(prompt["kana"])
+		var romaji := String(prompt["romaji"])
+		# お手本では、助詞「は」を wa、語末の「ん」を n と表記できる。
+		var readings := retry_game.rules._romanize_variants(kana) + retry_game.rules._romanize_variants(kana.replace("は", "わ"))
+		_assert(readings.has(romaji) or (kana.ends_with("ん") and readings.has(romaji + "n")), "romaji should match kana: %s" % kana)
 	typing_game.state.target_score = 500
 	typing_game.state.is_playing = true
 	typing_game.finish_set()

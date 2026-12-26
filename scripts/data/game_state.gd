@@ -5,6 +5,7 @@ var remaining_time := float(GameConfig.stage_definition(1)["time"])
 var score := 0
 var streak := 0
 var solved_count := 0
+var set_solved_count := 0
 var missed_count := 0
 var set_missed_count := 0
 var submitted_count := 0
@@ -29,6 +30,7 @@ func reset() -> void:
 	score = 0
 	streak = 0
 	solved_count = 0
+	set_solved_count = 0
 	missed_count = 0
 	set_missed_count = 0
 	submitted_count = 0

@@ -57,10 +57,11 @@ func resolve_timeout() -> String:
 		state.game_result = ""
 	return state.game_result
 
-func register_miss() -> void:
+func register_miss(grants_reward: bool = true) -> void:
 	state.missed_count += 1
 	state.streak = 0
-	state.score += _miss_reward()
+	if grants_reward:
+		state.score += _miss_reward()
 
 func submit_answer(answer: String) -> Dictionary:
 	if state.is_calculating_score:
@@ -68,7 +69,8 @@ func submit_answer(answer: String) -> Dictionary:
 	var normalized := answer.strip_edges().to_lower()
 	var expected := primary_answer()
 	if normalized.is_empty():
-		register_miss()
+		# 空欄の連続送信で得点を稼げないよう、ミス報酬は与えない。
+		register_miss(false)
 		return {"correct": false, "empty": true, "expected": expected}
 	state.submitted_count += 1
 	if not rules.is_correct(normalized, current_answers):
@@ -120,6 +122,7 @@ func start_next_set() -> void:
 	state.set_start_score = state.score
 	var definition := GameConfig.stage_definition(state.current_set)
 	state.target_score = int(definition["target"])
+	state.set_solved_count = state.solved_count
 	state.set_missed_count = state.missed_count
 	state.set_submitted_count = state.submitted_count
 	state.remaining_time = float(definition["time"]) + _effect_amount("time")
@@ -161,11 +164,13 @@ func _character_bonus() -> int:
 func retry_stage() -> void:
 	state.score = state.set_start_score
 	state.streak = 0
+	state.solved_count = state.set_solved_count
 	state.missed_count = state.set_missed_count
 	state.submitted_count = state.set_submitted_count
 	var definition := GameConfig.stage_definition(state.current_set)
 	state.remaining_time = float(definition["time"]) + _effect_amount("time")
 	state.retry_available = false
+	state.game_result = ""
 	state.stage_status = "playing"
 	state.is_playing = true
 	state.is_calculating_score = false

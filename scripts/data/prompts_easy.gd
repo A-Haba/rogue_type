@@ -9,7 +9,7 @@ const PROMPTS := [
 	{"kana": "おちゃ", "romaji": "ocha", "meaning": "お茶", "category": "たべもの", "difficulty": 1, "prompt_type": "単語", "expected_clauses": 2},
 	{"kana": "あかいりんご", "romaji": "akairingo", "meaning": "赤いりんご", "category": "たべもの", "difficulty": 1, "prompt_type": "形容詞＋名詞", "expected_clauses": 5},
 	{"kana": "あおいそら", "romaji": "aoisora", "meaning": "青い空", "category": "しぜん", "difficulty": 1, "prompt_type": "形容詞＋名詞", "expected_clauses": 4},
-	{"kana": "おおきないえ", "romaji": "ookiie", "meaning": "大きな家", "category": "ばしょ", "difficulty": 1, "prompt_type": "形容詞＋名詞", "expected_clauses": 5},
+	{"kana": "おおきないえ", "romaji": "ookinaie", "meaning": "大きな家", "category": "ばしょ", "difficulty": 1, "prompt_type": "形容詞＋名詞", "expected_clauses": 5},
 	{"kana": "はるのかぜ", "romaji": "harunokaze", "meaning": "春の風", "category": "しぜん", "difficulty": 1, "prompt_type": "短文", "expected_clauses": 5},
 	{"kana": "いきをすう", "romaji": "ikiwosuu", "meaning": "息を吸う", "category": "せいかつ", "difficulty": 1, "prompt_type": "短文", "expected_clauses": 5}
 ]

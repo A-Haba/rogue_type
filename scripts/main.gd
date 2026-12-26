@@ -115,7 +115,7 @@ func start_game() -> void:
 	_reset_effect()
 	effect_counts.clear()
 	reward_layer.overlay.visible = false
-	restart_button.text = "もう一度遊ぶ"
+	_update_restart_button()
 	input_line_edit.editable = true
 	submit_button.disabled = false
 	feedback_label.text = "ローマ字で入力してください。"
@@ -206,8 +206,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo or key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
 		return
 	if not is_playing:
+		if reward_overlay.visible:
+			return
 		if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
-			start_game()
+			_restart_or_retry()
 			get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
@@ -271,8 +273,8 @@ func _finish_game() -> void:
 	input_line_edit.editable = false
 	input_line_edit.release_focus()
 	submit_button.disabled = true
+	_update_restart_button()
 	if not typing_game.state.last_set_cleared and current_set < TOTAL_SETS:
-		restart_button.text = "このステージを再挑戦"
 		feedback_label.text = "目標未達成…「このステージを再挑戦」でやり直せます。"
 	elif current_set < TOTAL_SETS:
 		reward_layer.show_selection(current_set, selected_rewards, Callable(self, "_can_select_reward"))
@@ -281,7 +283,7 @@ func _finish_game() -> void:
 		game_result = "clear" if typing_game.all_sets_cleared else "failed"
 		if game_result == "clear":
 			_play_effect("game_clear", "全ステージクリア！")
-		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…「もう一度遊ぶ」で再挑戦できます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
+		feedback_label.text = ("クリア！" if typing_game.all_sets_cleared else "目標未達成…「このステージを再挑戦」でやり直せます。") + " 最終スコア %d、正答 %d、ミス %d。" % [score, solved_count, missed_count]
 	_update_hud()
 
 func _restart_or_retry() -> void:
@@ -289,6 +291,7 @@ func _restart_or_retry() -> void:
 		score_calculation.visible = false
 		_reset_effect()
 		typing_game.retry_stage()
+		_update_restart_button()
 		input_line_edit.editable = true
 		submit_button.disabled = false
 		last_valid_input = ""
@@ -299,6 +302,9 @@ func _restart_or_retry() -> void:
 		input_line_edit.grab_focus()
 	else:
 		start_game()
+
+func _update_restart_button() -> void:
+	restart_button.text = "このステージを再挑戦" if typing_game.state.retry_available else "もう一度遊ぶ"
 
 func _select_reward(index: int) -> void:
 	if is_playing or waiting_for_next_set:
