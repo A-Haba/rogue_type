@@ -29,6 +29,10 @@ var prompt_missed := false
 var is_reselecting_reward := false
 var current_set := 1
 var selected_rewards: Array[String] = []
+# 取得順の所持ジャンル。同じジャンルを重ねて取ると複数入り、その分だけ出題されやすくなる。
+var genres: Array[String] = []
+# 報酬を選んだ後、ルートを選び終えるまでの間だけtrue。
+var is_choosing_route := false
 var is_playing := false
 var is_calculating_score := false
 var pending_score := {}
@@ -70,6 +74,8 @@ func reset() -> void:
 	is_reselecting_reward = false
 	current_set = 1
 	selected_rewards.clear()
+	genres.clear()
+	is_choosing_route = false
 	is_playing = true
 	is_calculating_score = false
 	pending_score.clear()
@@ -118,6 +124,14 @@ func has_effect(effect: String) -> bool:
 func reward_stack_count(reward_name: String) -> int:
 	return selected_rewards.count(reward_name)
 
+# 重ね取りを1つに数えた、所持ジャンルの種類の数。
+func genre_count() -> int:
+	return reward_counts(genres).size()
+
+# 次に出るお題がそのジャンルになる割合。
+func genre_share(genre: String) -> float:
+	return float(genres.count(genre)) / maxi(genres.size(), 1)
+
 # 取得順に、重複をまとめた [報酬名, 個数] の並びを返す。
 static func reward_counts(rewards: Array[String]) -> Array:
 	var result: Array = []
@@ -140,6 +154,8 @@ func can_select_reward(reward_name: String, current_set: int = 1, boss_sets: Arr
 			if String(reward.get("condition", "")) == "boss_only" and not boss_sets.has(current_set):
 				return false
 			if reward.has("requires") and not has_effect(String(reward["requires"])):
+				return false
+			if reward.has("category") and not genres.has(String(reward["category"])):
 				return false
 			var max_stacks := int(reward.get("max_stacks", -1))
 			return max_stacks < 0 or reward_stack_count(reward_name) < max_stacks

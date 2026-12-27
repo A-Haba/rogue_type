@@ -50,10 +50,6 @@ func _init() -> void:
 	_assert(typing_game.state.score - score_before >= 140, "confirmed multiplied score should be applied")
 	var state := GameState.new()
 	_assert(state.stage_status == "playing", "new state should start in playing status")
-	_assert(PromptDefinitions.for_set(1).size() > 0, "set prompt pool should not be empty")
-	_assert(PromptDefinitions.for_set(1).all(func(prompt): return prompt["difficulty"] == 1), "set 1 should only expose easy prompts")
-	_assert(PromptDefinitions.for_set(8).size() == 90, "final set should expose hard and expert prompts")
-	_assert(PromptDefinitions.for_set(8).all(func(prompt): return prompt["difficulty"] >= 3), "final set should not expose easy prompts")
 	for set_number in range(2, GameConfig.TOTAL_SETS + 1):
 		_assert(GameConfig.target_score(set_number, "easy") > GameConfig.target_score(set_number - 1, "easy"), "targets should keep rising")
 	_assert(GameConfig.REWARD_DEFINITIONS[0].has("description"), "rewards should expose descriptions")
@@ -100,7 +96,10 @@ func _init() -> void:
 	_test_input_and_timer()
 	_test_bonuses()
 	_test_retry_statistics()
+	_test_prompt_genres()
 	_test_prompt_order()
+	_test_genre_rewards()
+	_test_route_choices()
 	_test_reward_choices()
 	_test_multipliers()
 	_test_new_bonuses()
@@ -297,7 +296,7 @@ func _test_row_descriptions() -> void:
 	_assert(descriptions["スコア倍率"].begins_with("スコア倍率×2: "), "row descriptions should show the owned count")
 	_assert(descriptions["双子の筆"].contains(GameConfig.BASE_SCORE_REWARD), "the double base row should explain the flat bonus it doubles")
 	_assert(descriptions["会心の一撃！"].contains(GameConfig.CRITICAL_POWER_REWARD), "row descriptions should list every related reward")
-	_assert(descriptions["お題の分類"].contains(GameConfig.PROVERB_REWARD) and not descriptions["お題の分類"].contains(GameConfig.LIFE_REWARD), "category rows should only explain the matching reward")
+	_assert(descriptions["ジャンル倍率"].contains(GameConfig.PROVERB_REWARD) and not descriptions["ジャンル倍率"].contains(GameConfig.LIFE_REWARD), "genre rows should only explain the matching reward")
 
 func _test_new_bonuses() -> void:
 	_assert(_total_for(_game_with_prompt("でんぱ", "denpa", [GameConfig.VOICED_REWARD])) == 150, "voiced bonus should count both kinds of marks")
@@ -325,6 +324,7 @@ func _test_reward_reselection() -> void:
 	_assert(game.state.selected_rewards.is_empty(), "reselecting should give back the last reward")
 	_assert(game.roll_reward_choices().all(func(definition): return definition["pool"] == "normal"), "reselecting should offer the rewards of the previous stage")
 	_assert(game.add_reward(GameConfig.COMBO_REWARD), "a new reward should be selectable")
+	game.add_route("どうぶつ")
 	game.start_next_set()
 	_assert(game.state.current_set == 2 and game.state.is_playing and game.state.retry_count == 2, "reselecting should retry the same stage")
 	_assert(not game.state.is_reselecting_reward and game.state.selected_rewards == [GameConfig.COMBO_REWARD], "the new reward should replace the old one")
@@ -350,17 +350,116 @@ func _test_retry_statistics() -> void:
 	game.start()
 	_assert(game.state.retry_count == 0 and game.state.typed_count == 0, "restart should clear the statistics")
 
+func _test_prompt_genres() -> void:
+	var boss_genres := [GameConfig.stage_genre(4), GameConfig.stage_genre(8)]
+	_assert(boss_genres == ["はやくちことば", "めいさくぶんがく"], "stages 4 and 8 should have their own genres")
+	for prompt in PromptDefinitions.PROMPTS:
+		_assert(GameConfig.GENRES.has(prompt["category"]) or boss_genres.has(prompt["category"]), "every prompt should belong to a known genre: %s" % prompt["kana"])
+	for set_number in range(1, GameConfig.TOTAL_SETS + 1):
+		var stage := GameConfig.stage_definition(set_number)
+		var fixed_genre := GameConfig.stage_genre(set_number)
+		if not fixed_genre.is_empty():
+			_assert(not GameConfig.GENRES.has(fixed_genre), "boss genres should not be collectable")
+			_assert(PromptDefinitions.for_genre(fixed_genre, set_number).size() >= 20, "boss genres should have enough prompts")
+			continue
+		for genre in GameConfig.GENRES:
+			var prompts := PromptDefinitions.for_genre(genre, set_number)
+			_assert(prompts.size() >= 10 or set_number == 1 and prompts.is_empty(), "%s should have enough prompts for stage %d" % [genre, set_number])
+			_assert(prompts.all(func(prompt): return prompt["difficulty"] >= stage["min_difficulty"] and prompt["difficulty"] <= stage["max_difficulty"]), "prompts should follow the difficulty of the stage")
+
 func _test_prompt_order() -> void:
 	var game := TypingGame.new()
 	game.start()
-	var seen := {}
-	var pool_size := PromptDefinitions.for_set(1).size()
-	for index in pool_size:
-		seen[game.current_prompt["kana"]] = true
+	_assert(game.state.genres.size() == 3 and game.state.genre_count() == 3, "the game should start with three different genres")
+	game.state.genres = ["どうぶつ", "しぜん", "しぜん"]
+	game.retry_stage()
+	var counts := {"どうぶつ": 0, "しぜん": 0}
+	for index in 30:
+		counts[game.current_prompt["category"]] += 1
 		var previous := game.current_prompt
 		game._next_prompt()
 		_assert(game.current_prompt != previous, "the same prompt should not appear twice in a row")
-	_assert(seen.size() == pool_size, "prompts should not repeat until all of them appear")
+	_assert(counts == {"どうぶつ": 10, "しぜん": 20}, "a stacked genre should appear in proportion to its count")
+	game.state.genres = ["どうぶつ"]
+	game.retry_stage()
+	var seen := {}
+	var pool_size := PromptDefinitions.for_genre("どうぶつ", 1).size()
+	for index in pool_size:
+		seen[game.current_prompt["kana"]] = true
+		game._next_prompt()
+	_assert(seen.size() == pool_size, "prompts should not repeat until the whole genre appears")
+	var genres := game.state.genres.duplicate()
+	for set_number in [4, 8, 5]:
+		game.state.current_set = set_number
+		game.retry_stage()
+		var fixed_genre := GameConfig.stage_genre(set_number)
+		for index in 10:
+			_assert(game.current_prompt["category"] == (fixed_genre if not fixed_genre.is_empty() else "どうぶつ"), "boss genres should appear only on their own stage")
+			game._next_prompt()
+	_assert(game.state.genres == genres, "boss genres should not be carried over")
+
+func _test_genre_rewards() -> void:
+	var game := _game_with_prompt("ねこ", "neko", [GameConfig.ANIMAL_REWARD])
+	game.current_prompt["category"] = "どうぶつ"
+	game.state.genres = ["どうぶつ", "しぜん", "もの"]
+	_assert(_total_for(game) == 160, "a genre reward should grow with the number of owned genres")
+	game.confirm_score()
+	game.state.streak = 0
+	game.state.genres = ["どうぶつ", "どうぶつ", "しぜん", "もの", "ばしょ"]
+	_set_prompt(game, "ねこ", "neko")
+	game.current_prompt["category"] = "どうぶつ"
+	_assert(_total_for(game) == 180, "stacked genres should count as one kind")
+	game.confirm_score()
+	game.state.streak = 0
+	_set_prompt(game, "ねこ", "neko")
+	game.current_prompt["category"] = "しぜん"
+	_assert(_total_for(game) == 100, "a genre reward should not apply to other genres")
+	game.confirm_score()
+	game.state.streak = 0
+	game.state.current_set = 8
+	game.state.selected_rewards = [GameConfig.ANIMAL_REWARD, GameConfig.NATURE_REWARD]
+	_set_prompt(game, "ねこ", "neko")
+	game.current_prompt["category"] = GameConfig.stage_genre(8)
+	_assert(_total_for(game) == 200, "every genre reward should apply at half strength to boss genres, counting stacked genres")
+	for genre in GameConfig.GENRES:
+		_assert(GameConfig.REWARD_DEFINITIONS.filter(func(definition): return definition.get("category", "") == genre).size() == 1, "every genre should have its own reward: %s" % genre)
+	_assert(game.state.can_select_reward(GameConfig.ANIMAL_REWARD) and not game.state.can_select_reward(GameConfig.FOOD_REWARD), "genre rewards should require their genre")
+
+func _test_route_choices() -> void:
+	var game := TypingGame.new()
+	game.start()
+	_assert(not game.add_route("どうぶつ"), "a route should not be selectable while playing")
+	for index in 30:
+		var choices := game.roll_route_choices()
+		var names := choices.map(func(choice): return choice["genre"])
+		_assert(names.size() == 3 and names[0] != names[1] and names[1] != names[2] and names[0] != names[2], "three different routes should be offered")
+		_assert(choices.any(func(choice): return choice["is_new"]) and choices.any(func(choice): return not choice["is_new"]), "routes should offer both a new genre and an owned one")
+	game.state.genres.assign(GameConfig.GENRES)
+	_assert(game.roll_route_choices().size() == 3, "routes should still be offered with every genre owned")
+	game.state.genres = ["どうぶつ", "しぜん", "もの"]
+	_assert(game.add_reward(GameConfig.COMBO_REWARD) and game.state.is_choosing_route and not game.state.waiting_for_next_set, "a reward should lead to the route selection")
+	_assert(not game.add_route(GameConfig.stage_genre(8)), "boss genres should not be selectable")
+	_assert(game.add_route("しぜん") and game.state.waiting_for_next_set, "a route should lead to the next stage")
+	_assert(not game.add_route("しぜん"), "only one route should be selectable per stage")
+	_assert(game.state.genre_count() == 3 and is_equal_approx(game.state.genre_share("しぜん"), 0.5), "stacking a genre should raise its share")
+	game.start_next_set()
+	game.finish_set()
+	game.clear_set()
+	game.begin_reward_reselection()
+	_assert(game.state.genres == ["どうぶつ", "しぜん", "もの"], "reselecting should give back the last route")
+	game.add_reward(GameConfig.COMBO_REWARD)
+	_assert(game.state.is_choosing_route, "reselecting should offer the route again")
+	game.add_route("ばしょ")
+	_assert(game.state.genres == ["どうぶつ", "しぜん", "もの", "ばしょ"], "the new route should replace the old one")
+	game.start_next_set()
+	_assert(game.state.current_set == 2 and game.state.genres.size() == 4, "genres should be carried over to the next stage")
+	game.retry_stage()
+	_assert(game.state.genres.size() == 4, "retry should keep the genres")
+	game.state.current_set = 7
+	game.add_reward(GameConfig.COMBO_REWARD)
+	_assert(not game.state.is_choosing_route and game.state.waiting_for_next_set, "no route should be offered when only the final boss remains")
+	game.start()
+	_assert(game.state.genres.size() == 3, "restart should clear the collected genres")
 
 func _test_reward_choices() -> void:
 	var game := TypingGame.new()
@@ -386,7 +485,7 @@ func _test_difficulty_and_rank() -> void:
 	game.start_next_set()
 	_assert(game.state.target_score == GameConfig.target_score(2, "normal"), "difficulty should apply to every stage")
 	_assert(GameConfig.difficulty_definition("unknown")["id"] == "easy", "an unknown difficulty should fall back to easy")
-	for case in [[12209, "C"], [12210, "B"], [13874, "B"], [13875, "A"], [16649, "A"], [16650, "S"]]:
+	for case in [[14464, "C"], [14465, "B"], [16437, "B"], [16438, "A"], [19724, "A"], [19725, "S"]]:
 		_assert(GameConfig.rank_for(case[0], "easy") == case[1], "rank should change exactly at its boundary: %d" % case[0])
 	_assert(GameConfig.rank_for(0, "easy") == "C" and GameConfig.rank_for(1000000, "hard") == "S", "rank should follow the final score")
 

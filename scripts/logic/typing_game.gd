@@ -8,16 +8,22 @@ var current_answers: Array[String] = []
 var current_input := ""
 var difficulty_id := GameConfig.DEFAULT_DIFFICULTY
 var all_sets_cleared := true
-var prompt_queue: Array = []
+var genre_queue: Array[String] = []
+# ジャンルごとの、まだ出していないお題。
+var prompt_queues := {}
 var set_results: Dictionary = {}
 # テストで会心の抽選結果を固定できるよう、乱数の取得を差し替え可能にする。
 var roll_chance: Callable = func() -> float: return randf()
+
+func _init() -> void:
+	state.genres = _roll_starting_genres()
 
 func start() -> void:
 	randomize()
 	all_sets_cleared = true
 	set_results.clear()
 	state.reset()
+	state.genres = _roll_starting_genres()
 	current_prompt = {}
 	_begin_stage()
 
@@ -33,11 +39,13 @@ func _begin_stage() -> void:
 	state.recovered_time = 0.0
 	state.last_no_miss_bonus = 0
 	state.waiting_for_next_set = false
+	state.is_choosing_route = false
 	state.retry_available = false
 	state.game_result = ""
 	state.stage_status = "playing"
 	state.is_playing = true
-	prompt_queue.clear()
+	genre_queue.clear()
+	prompt_queues.clear()
 	_next_prompt()
 
 func stage_time(set_number: int) -> float:
@@ -195,7 +203,7 @@ func _factor_rows(answer: String) -> Array[Dictionary]:
 		_append_factor(rows, "先制攻撃", "", _effect_amount("opening_multiplier"), ["opening_multiplier"])
 	if solved_in_set % GameConfig.RUSH_INTERVAL == 0:
 		_append_factor(rows, "五連撃", "%d問目" % solved_in_set, _effect_amount("rush_multiplier"), ["rush_multiplier"])
-	_append_factor(rows, "お題の分類", String(current_prompt.get("category", "")), _category_multiplier(), ["category_multiplier"])
+	_append_factor(rows, "ジャンル倍率", "%s・%dジャンル" % [current_prompt.get("category", ""), _counted_genres()], _genre_multiplier(), ["genre_multiplier"])
 	var critical_chance := _effect_amount("critical_chance")
 	if critical_chance > 0.0 and float(roll_chance.call()) < critical_chance:
 		_append_factor(rows, "会心の一撃！", "", GameConfig.CRITICAL_FACTOR + _effect_amount("critical_power") - 1.0, ["critical_chance", "critical_power"])
@@ -221,7 +229,7 @@ func _row_description(effects: Array) -> String:
 			lines.append(GameConfig.SCORE_RULE_DESCRIPTIONS[effect])
 	for entry in GameState.reward_counts(state.selected_rewards):
 		var definition := GameConfig.reward_definition(entry[0])
-		if effects.has(definition.get("effect", "")) and definition.get("category", current_prompt.get("category", "")) == current_prompt.get("category", ""):
+		if effects.has(definition.get("effect", "")) and _matches_genre(definition):
 			lines.append("%s: %s" % [GameState.reward_label(entry[0], entry[1]), definition["description"]])
 	return "\n".join(lines)
 
@@ -232,12 +240,26 @@ func _count_characters(text: String, characters: String) -> int:
 			count += 1
 	return count
 
-func _category_multiplier() -> float:
+# ジャンルを増やすと1つのジャンルの出題率が下がる分、所持ジャンルの種類の数を掛けて釣り合わせる。
+func _genre_multiplier() -> float:
 	var total := 0.0
 	for definition in GameConfig.REWARD_DEFINITIONS:
-		if String(definition["effect"]) == "category_multiplier" and definition["category"] == current_prompt.get("category", ""):
+		if definition["effect"] == "genre_multiplier" and _matches_genre(definition):
 			total += float(definition["amount"]) * state.reward_stack_count(String(definition["name"]))
-	return total
+	var rate := GameConfig.BOSS_GENRE_RATE if _is_boss_genre() else 1.0
+	return total * _counted_genres() * rate
+
+# ボス専用のジャンルでは出題率が関係なくなるため、重ね取りした分も数え、集め方で有利不利が出ないようにする。
+func _counted_genres() -> int:
+	return state.genres.size() if _is_boss_genre() else state.genre_count()
+
+# ボス専用のジャンルは集められないため、ジャンル報酬が無駄にならないよう、すべてのジャンルとして扱う。
+func _matches_genre(definition: Dictionary) -> bool:
+	return not definition.has("category") or definition["category"] == current_prompt.get("category", "") or _is_boss_genre()
+
+func _is_boss_genre() -> bool:
+	var fixed_genre := GameConfig.stage_genre(state.current_set)
+	return not fixed_genre.is_empty() and fixed_genre == current_prompt.get("category", "")
 
 func _recover_time() -> void:
 	var recovery := minf(_effect_amount("time_recovery"), GameConfig.TIME_RECOVERY_LIMIT - state.recovered_time)
@@ -292,6 +314,8 @@ func begin_reward_reselection() -> bool:
 		return false
 	state.selected_rewards.pop_back()
 	state.is_reselecting_reward = true
+	if has_route_choice(_reward_set()):
+		state.genres.pop_back()
 	return true
 
 func add_reward(reward_name: String) -> bool:
@@ -299,6 +323,58 @@ func add_reward(reward_name: String) -> bool:
 		return false
 	state.selected_rewards.append(reward_name)
 	state.last_reward = reward_name
+	state.is_choosing_route = has_route_choice(_reward_set())
+	state.waiting_for_next_set = not state.is_choosing_route
+	return true
+
+func _roll_starting_genres() -> Array[String]:
+	# 最初のステージの難しさのお題がないジャンルは、開始時には持たせない。
+	var candidates := GameConfig.GENRES.filter(func(genre): return not PromptDefinitions.for_genre(genre, 1).is_empty())
+	candidates.shuffle()
+	var result: Array[String] = []
+	result.assign(candidates.slice(0, GameConfig.STARTING_GENRE_COUNT))
+	return result
+
+# 所持ジャンルから出題するステージがこの後に残っているときだけ、ルートを選べる。
+func has_route_choice(cleared_set: int) -> bool:
+	return _next_route_set(cleared_set) > 0
+
+func _next_route_set(cleared_set: int) -> int:
+	for set_number in range(cleared_set + 1, GameConfig.TOTAL_SETS + 1):
+		if GameConfig.stage_genre(set_number).is_empty():
+			return set_number
+	return 0
+
+# 新しいジャンルと所持済みのジャンルを必ず1つずつ入れ、種類を増やすか出題率を上げるかを選べるようにする。
+func roll_route_choices() -> Array:
+	var owned := GameConfig.GENRES.filter(func(genre): return state.genres.has(genre))
+	var unowned := GameConfig.GENRES.filter(func(genre): return not state.genres.has(genre))
+	owned.shuffle()
+	unowned.shuffle()
+	var picks := owned.slice(0, 1) + unowned.slice(0, 1)
+	var rest := owned.slice(1) + unowned.slice(1)
+	rest.shuffle()
+	picks += rest.slice(0, GameConfig.ROUTE_CHOICE_COUNT - picks.size())
+	picks.shuffle()
+	return picks.map(_route_choice)
+
+func _route_choice(genre: String) -> Dictionary:
+	var is_new := not state.genres.has(genre)
+	return {
+		"genre": genre,
+		"is_new": is_new,
+		"share": state.genre_share(genre),
+		"next_share": float(state.genres.count(genre) + 1) / (state.genres.size() + 1),
+		"genre_count": state.genre_count(),
+		"next_genre_count": state.genre_count() + int(is_new),
+		"example": PromptDefinitions.for_genre(genre, _next_route_set(_reward_set())).pick_random()["kana"],
+	}
+
+func add_route(genre: String) -> bool:
+	if not state.is_choosing_route or not GameConfig.GENRES.has(genre):
+		return false
+	state.genres.append(genre)
+	state.is_choosing_route = false
 	state.waiting_for_next_set = true
 	return true
 
@@ -339,14 +415,27 @@ func reference_answer() -> String:
 func primary_answer() -> String:
 	return String(current_prompt.get("romaji", "")).to_lower()
 
-# 出題候補を混ぜて順に出し、一巡するまで同じお題を繰り返さない。
+# 所持ジャンルを混ぜて順に出し、重ね取りした数のとおりの割合で出題する。
+func _next_genre() -> String:
+	var fixed_genre := GameConfig.stage_genre(state.current_set)
+	if not fixed_genre.is_empty():
+		return fixed_genre
+	if genre_queue.is_empty():
+		genre_queue = state.genres.duplicate()
+		genre_queue.shuffle()
+	return genre_queue.pop_back()
+
+# ジャンルの中でお題を混ぜて順に出し、一巡するまで同じお題を繰り返さない。
 func _next_prompt() -> void:
-	if prompt_queue.is_empty():
-		prompt_queue = PromptDefinitions.for_set(state.current_set)
-		prompt_queue.shuffle()
-		if prompt_queue.size() > 1 and prompt_queue.back() == current_prompt:
-			prompt_queue.push_front(prompt_queue.pop_back())
-	current_prompt = prompt_queue.pop_back()
+	var genre := _next_genre()
+	var queue: Array = prompt_queues.get(genre, [])
+	if queue.is_empty():
+		queue = PromptDefinitions.for_genre(genre, state.current_set)
+		queue.shuffle()
+		if queue.size() > 1 and queue.back() == current_prompt:
+			queue.push_front(queue.pop_back())
+		prompt_queues[genre] = queue
+	current_prompt = queue.pop_back()
 	current_answers = rules.accepted_answers_for_prompt(current_prompt)
 	current_input = ""
 	state.miss_reward_used = false

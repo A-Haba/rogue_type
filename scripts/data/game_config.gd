@@ -6,16 +6,26 @@ const TOTAL_SETS := 8
 const BOSS_SETS := [2, 4, 6, 8]
 const TARGET_SCORE_PER_SET := 500
 # targetは「やさしい」での目標。選んだ難易度のtarget_rateを掛けて使う。
+# genreを持つステージは、所持ジャンルに関係なくそのジャンルだけを出題する。所持ジャンルには加えない。
 const STAGE_DEFINITIONS := [
 	{"set": 1, "time": 30.0, "target": 550, "boss": false, "min_difficulty": 1, "max_difficulty": 1},
 	{"set": 2, "time": 30.0, "target": 650, "boss": true, "min_difficulty": 1, "max_difficulty": 2},
 	{"set": 3, "time": 30.0, "target": 850, "boss": false, "min_difficulty": 2, "max_difficulty": 2},
-	{"set": 4, "time": 30.0, "target": 900, "boss": true, "min_difficulty": 2, "max_difficulty": 3},
+	{"set": 4, "time": 40.0, "target": 1000, "boss": true, "min_difficulty": 3, "max_difficulty": 3, "genre": "はやくちことば"},
 	{"set": 5, "time": 30.0, "target": 1400, "boss": false, "min_difficulty": 2, "max_difficulty": 3},
-	{"set": 6, "time": 30.0, "target": 1650, "boss": true, "min_difficulty": 3, "max_difficulty": 3},
+	{"set": 6, "time": 30.0, "target": 1700, "boss": true, "min_difficulty": 3, "max_difficulty": 3},
 	{"set": 7, "time": 30.0, "target": 2200, "boss": false, "min_difficulty": 3, "max_difficulty": 4},
-	{"set": 8, "time": 30.0, "target": 2900, "boss": true, "min_difficulty": 3, "max_difficulty": 4},
+	{"set": 8, "time": 40.0, "target": 4800, "boss": true, "min_difficulty": 4, "max_difficulty": 4, "genre": "めいさくぶんがく"},
 ]
+# ルート選択で集められるジャンル。お題のcategoryと一致させる。
+const GENRES := [
+	"どうぶつ", "しぜん", "たべもの", "もの", "ばしょ", "のりもの", "せいかつ",
+	"からだ", "すぽーつ", "しごと", "ぎょうじ", "まなび", "ことわざ", "よじじゅくご",
+]
+const STARTING_GENRE_COUNT := 3
+const ROUTE_CHOICE_COUNT := 3
+# ボス専用のジャンルで発動するジャンル報酬の、効果の割合。
+const BOSS_GENRE_RATE := 0.5
 const DEFAULT_DIFFICULTY := "easy"
 const DIFFICULTY_DEFINITIONS := [
 	{"id": "easy", "name": "やさしい", "target_rate": 1.0, "fast_keys": 2.0, "description": "キーボードに慣れていない人向け"},
@@ -75,8 +85,20 @@ const SPEED_REWARD := "速打ちの心得"
 const OPENING_REWARD := "先制攻撃"
 const RUSH_REWARD := "五連撃"
 const CRITICAL_REWARD := "会心の一撃"
-const PROVERB_REWARD := "ことわざ博士"
+const ANIMAL_REWARD := "動物好き"
+const NATURE_REWARD := "自然の観察者"
+const FOOD_REWARD := "食いしん坊"
+const TOOL_REWARD := "道具の目利き"
+const PLACE_REWARD := "旅の案内人"
+const VEHICLE_REWARD := "乗り物マニア"
 const LIFE_REWARD := "暮らしの達人"
+const BODY_REWARD := "健康の秘訣"
+const SPORT_REWARD := "スポーツの星"
+const WORK_REWARD := "仕事の鬼"
+const EVENT_REWARD := "お祭り好き"
+const STUDY_REWARD := "学びの探究者"
+const PROVERB_REWARD := "ことわざ博士"
+const IDIOM_REWARD := "四字熟語の大家"
 const BOSS_REWARD := "中ボス報酬"
 const BOSS_MULTIPLIER_REWARD := "中ボスの秘伝書"
 const BOSS_TIME_REWARD := "中ボスの砂時計"
@@ -86,6 +108,7 @@ const CRITICAL_POWER_REWARD := "会心の奥義"
 const STREAK_KEEP_REWARD := "不屈の心"
 # kindは報酬カードの分類。add: 加点、mult: 倍率、support: 補助。倍率は種類ごとに掛け合わせる。
 # requiresを持つ報酬は、そのeffectの報酬を取得済みのときだけ選べる。
+# categoryを持つ報酬は、そのジャンルを所持しているときだけ選べる。ボス専用ジャンルのお題では、すべてBOSS_GENRE_RATEの割合で発動する。
 const REWARD_DEFINITIONS := [
 	{"name": BASE_SCORE_REWARD, "effect": "flat_score", "amount": 40, "max_stacks": -1, "kind": "add", "description": "正解1問の基礎点が+40点", "pool": "normal"},
 	{"name": TIME_REWARD, "effect": "time", "amount": 5.0, "max_stacks": 3, "kind": "support", "description": "以降のステージの制限時間が+5秒", "pool": "normal"},
@@ -108,8 +131,20 @@ const REWARD_DEFINITIONS := [
 	{"name": OPENING_REWARD, "effect": "opening_multiplier", "amount": 2.0, "max_stacks": 2, "kind": "mult", "description": "ステージ最初の正解の得点×3", "pool": "normal"},
 	{"name": RUSH_REWARD, "effect": "rush_multiplier", "amount": 2.0, "max_stacks": 3, "kind": "mult", "description": "ステージ内の正解5問ごとに得点×3", "pool": "normal"},
 	{"name": CRITICAL_REWARD, "effect": "critical_chance", "amount": 0.25, "max_stacks": 3, "kind": "mult", "description": "25%の確率で得点×2（重ねると確率+25%）", "pool": "normal"},
-	{"name": PROVERB_REWARD, "effect": "category_multiplier", "category": "ことわざ", "amount": 1.0, "max_stacks": 2, "kind": "mult", "description": "「ことわざ」のお題の得点×2", "pool": "normal"},
-	{"name": LIFE_REWARD, "effect": "category_multiplier", "category": "せいかつ", "amount": 1.0, "max_stacks": 2, "kind": "mult", "description": "「せいかつ」のお題の得点×2", "pool": "normal"},
+	{"name": ANIMAL_REWARD, "effect": "genre_multiplier", "category": "どうぶつ", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「どうぶつ」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": NATURE_REWARD, "effect": "genre_multiplier", "category": "しぜん", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「しぜん」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": FOOD_REWARD, "effect": "genre_multiplier", "category": "たべもの", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「たべもの」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": TOOL_REWARD, "effect": "genre_multiplier", "category": "もの", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「もの」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": PLACE_REWARD, "effect": "genre_multiplier", "category": "ばしょ", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「ばしょ」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": VEHICLE_REWARD, "effect": "genre_multiplier", "category": "のりもの", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「のりもの」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": LIFE_REWARD, "effect": "genre_multiplier", "category": "せいかつ", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「せいかつ」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": BODY_REWARD, "effect": "genre_multiplier", "category": "からだ", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「からだ」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": SPORT_REWARD, "effect": "genre_multiplier", "category": "すぽーつ", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「すぽーつ」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": WORK_REWARD, "effect": "genre_multiplier", "category": "しごと", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「しごと」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": EVENT_REWARD, "effect": "genre_multiplier", "category": "ぎょうじ", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「ぎょうじ」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": STUDY_REWARD, "effect": "genre_multiplier", "category": "まなび", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「まなび」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": PROVERB_REWARD, "effect": "genre_multiplier", "category": "ことわざ", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「ことわざ」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
+	{"name": IDIOM_REWARD, "effect": "genre_multiplier", "category": "よじじゅくご", "amount": 0.2, "max_stacks": 2, "kind": "mult", "description": "「よじじゅくご」のお題で、所持ジャンル1種類ごとに得点+20%", "pool": "normal"},
 	{"name": BOSS_REWARD, "effect": "boss_score", "amount": 100, "max_stacks": 1, "kind": "add", "description": "ボス戦の正解ごとに+100点", "condition": "boss_only", "pool": "boss"},
 	{"name": BOSS_MULTIPLIER_REWARD, "effect": "secret_multiplier", "amount": 0.75, "max_stacks": 1, "kind": "mult", "description": "いつでも得点×1.75。ほかの倍率とも掛け合わさる", "condition": "boss_only", "pool": "boss"},
 	{"name": BOSS_TIME_REWARD, "effect": "time", "amount": 10.0, "max_stacks": 1, "kind": "support", "description": "以降のステージの制限時間が+10秒", "condition": "boss_only", "pool": "boss"},
@@ -122,6 +157,7 @@ const REWARD_DEFINITIONS := [
 const SCORE_RULE_DESCRIPTIONS := {
 	"flat_score": "正解1問ごとに入る基本の得点",
 	"length": "かな4文字目以降の1文字ごとに入る加点",
+	"genre_multiplier": "所持ジャンルの種類が多いほど大きくなる倍率。ボス専用のジャンルでは、持っているジャンル報酬がすべて半分の効果で発動し、重ね取りした分も数える",
 	"combo": "連続正解の回数に応じて入る加点。ミスすると途切れる",
 }
 const REWARD_KIND_NAMES := {"add": "加点", "mult": "倍率", "support": "補助"}
@@ -139,6 +175,10 @@ static func stage_definition(set_number: int) -> Dictionary:
 		if int(definition["set"]) == set_number:
 			return definition
 	return {"set": set_number, "time": ROUND_TIME, "target": TARGET_SCORE_PER_SET, "boss": BOSS_SETS.has(set_number), "min_difficulty": 1, "max_difficulty": 3}
+
+# 所持ジャンルに関係なく出題する、ステージ専用のジャンル。なければ空文字を返す。
+static func stage_genre(set_number: int) -> String:
+	return String(stage_definition(set_number).get("genre", ""))
 
 static func difficulty_definition(difficulty_id: String) -> Dictionary:
 	for definition in DIFFICULTY_DEFINITIONS:
