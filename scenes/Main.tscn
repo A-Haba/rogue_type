@@ -538,6 +538,7 @@ horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
 theme_override_font_sizes/font_size = 18
 text = ""
+autowrap_mode = 1
 
 [node name="Choice2" type="Button" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons"]
 custom_minimum_size = Vector2(300, 230)
@@ -591,6 +592,7 @@ horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
 theme_override_font_sizes/font_size = 18
 text = ""
+autowrap_mode = 1
 
 [node name="Choice3" type="Button" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel/RewardButtons"]
 custom_minimum_size = Vector2(300, 230)
@@ -644,6 +646,7 @@ horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.62, 0.675, 0.773, 1)
 theme_override_font_sizes/font_size = 18
 text = ""
+autowrap_mode = 1
 
 [node name="RewardHistory" type="HFlowContainer" parent="RewardLayer/Overlay/Center/RewardCard/RewardPanel"]
 layout_mode = 2
