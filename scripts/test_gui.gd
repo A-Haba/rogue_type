@@ -2,6 +2,7 @@ extends SceneTree
 
 const RECORD_PATH := "user://test_gui_records.cfg"
 const SCREENSHOT_PATH := "/tmp/rogue_type_gui.png"
+const ROUTE_SCREENSHOT_PATH := "/tmp/rogue_type_route.png"
 
 var failures: Array[String] = []
 var timed_out := false
@@ -108,18 +109,31 @@ func _init() -> void:
 	_offer_reward(main, GameConfig.TIME_REWARD)
 	_press(main, KEY_1)
 	_assert(main.reward_effect_label.text.contains("制限時間＋5秒"), "reward effect should update after selection")
+	_assert(main.reward_overlay.visible and not main.waiting_for_next_set, "reward selection should lead to the route selection")
+	await process_frame
+	await process_frame
+	for button in main.reward_layer.buttons:
+		_assert(Rect2(Vector2.ZERO, main.size).encloses(button.get_global_rect()), "route choices should fit in the window")
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(ROUTE_SCREENSHOT_PATH)
+	var route_genre: String = main.reward_layer.route_genre(1)
+	await _test_long_route_example(main)
+	_press(main, KEY_2)
+	_assert(main.typing_game.state.genres.size() == 4 and main.typing_game.state.genres.back() == route_genre, "a number key should select the route")
+	_assert(main.genre_label.text.contains(route_genre), "owned genres should be visible")
 	_assert(main.waiting_for_next_set and main.dialog.visible, "reward selection should wait for input")
 	_assert(main.effect_counts.get("reward", 0) == 1, "reward effect should play once")
 	_assert(not main.is_playing, "next set should not start before input")
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
-	_assert(main.stage_label.text.contains("中ボス"), "boss stage state should be visible")
+	_assert(main.stage_label.text.contains("通常ステージ"), "stage 2 should be a normal stage")
 	main.typing_game.state.target_score = 100
 	main._finish_game()
-	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
 	_press(main, KEY_R)
 	_assert(main.reward_overlay.visible and main._reward_stack_count(GameConfig.TIME_REWARD) == 0, "R should reselect the last reward")
 	_offer_reward(main, GameConfig.TIME_REWARD)
+	_press(main, KEY_1)
+	_assert(main.typing_game.state.genres.size() == 3, "R should also reselect the last route")
 	_press(main, KEY_1)
 	_assert(main.dialog.title_label.text.contains("RETRY STAGE 2"), "reselecting should lead back to the same stage")
 	_press(main, KEY_ENTER)
@@ -131,27 +145,46 @@ func _init() -> void:
 	_assert(main._reward_stack_count(GameConfig.TIME_REWARD) == 1, "Enter retry should keep selected rewards")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
-	_assert(main.effect_counts.get("boss_defeat", 0) == 1, "a cleared boss set should play the defeat effect")
-	_offer_reward(main, GameConfig.BOSS_REWARD)
+	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a normal set should not play the defeat effect")
+	_offer_reward(main, GameConfig.COMBO_REWARD)
 	main.reward_layer.buttons[0].pressed.emit()
-	_assert(main._reward_stack_count(GameConfig.BOSS_REWARD) == 1, "boss reward should be selectable on a boss set")
+	main.reward_layer.buttons[0].pressed.emit()
 	_press(main, KEY_SPACE)
-	_assert(main.is_playing and main.current_set == 3, "boss reward selection should start the next set")
+	_assert(main.is_playing and main.current_set == 3, "clicking a reward and a route should lead to the next set")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
 	_offer_reward(main, GameConfig.TIME_REWARD)
 	_press(main, KEY_1)
 	_assert(main.reward_effect_label.text.contains("制限時間＋5秒×2"), "stacked reward effect should update immediately")
+	_press(main, KEY_1)
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
-	_assert(is_equal_approx(main.remaining_time, main.ROUND_TIME + 10.0), "same time reward should stack additively")
+	_assert(is_equal_approx(main.remaining_time, GameConfig.stage_definition(4)["time"] + 10.0), "same time reward should stack additively")
+	_assert(main.current_prompt["category"] == "はやくちことば" and main.genre_label.text.contains("交互に出題"), "stage 4 should start with its own genre")
 	await _test_low_score_chain_effects(main)
 	await _test_high_score_effects(main)
+	_assert(main.stage_label.text.contains("中ボス"), "boss stage state should be visible")
+	# 直前の検証で得た大きな得点とノーミスの加算を合わせても届かない目標にする。
+	main.typing_game.state.target_score = main.typing_game.set_score() * 10
+	main._finish_game()
+	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
+	_press(main, KEY_ENTER)
+	main.typing_game.state.target_score = 0
+	main._finish_game()
+	_assert(main.effect_counts.get("boss_defeat", 0) == 1, "a cleared boss set should play the defeat effect")
+	_offer_reward(main, GameConfig.BOSS_REWARD)
+	_press(main, KEY_1)
+	_press(main, KEY_1)
+	_assert(main._reward_stack_count(GameConfig.BOSS_REWARD) == 1, "boss reward should be selectable on a boss set")
+	_press(main, KEY_ENTER)
+	_assert(main.is_playing and main.current_set == 5, "boss reward selection should start the next set")
 	while main.current_set < main.TOTAL_SETS:
 		main.typing_game.state.target_score = 0
 		main._finish_game()
 		_press(main, KEY_1)
+		_press(main, KEY_1)
 		_press(main, KEY_ENTER)
+	_assert(main.current_prompt["category"] == "めいさくぶんがく", "the final boss should start with its own genre")
 	_assert(main.is_playing and main.stage_label.text.contains("ラスボス"), "the last stage should be the final boss")
 	main.typing_game.state.target_score = 100000
 	main._finish_game()
@@ -206,6 +239,21 @@ func _wait_effect_change(main: Variant, current_text: String) -> void:
 	var deadline := Time.get_ticks_msec() + 5000
 	while main.effect_label.text == current_text and Time.get_ticks_msec() < deadline:
 		await process_frame
+
+# 一番長いお題が例に出ても、カードからはみ出して隣の候補に重ならないことを確かめる。
+func _test_long_route_example(main: Variant) -> void:
+	var original_routes: Array = main.reward_layer.available_routes
+	var longest := ""
+	for prompt in PromptDefinitions.PROMPTS:
+		if GameConfig.GENRES.has(prompt["category"]) and String(prompt["kana"]).length() > longest.length():
+			longest = prompt["kana"]
+	var routes := original_routes.map(func(route): return route.merged({"example": longest}, true))
+	main.reward_layer.show_routes("", main.selected_rewards, routes)
+	await process_frame
+	await process_frame
+	for button in main.reward_layer.buttons:
+		_assert(button.get_global_rect().encloses(button.get_node("Margin/Body").get_global_rect()), "the longest route example should fit in its card")
+	main.reward_layer.show_routes("", main.selected_rewards, original_routes)
 
 func _test_low_score_chain_effects(main: Variant) -> void:
 	var original_rewards: Array[String] = main.selected_rewards.duplicate()

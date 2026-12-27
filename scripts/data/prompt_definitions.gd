@@ -1,17 +1,12 @@
 class_name PromptDefinitions
 extends RefCounted
 
-const PROMPTS := PromptsEasy.PROMPTS + PromptsMedium.PROMPTS + PromptsHard.PROMPTS + PromptsExpert.PROMPTS
+const PROMPTS := PromptsEasy.PROMPTS + PromptsMedium.PROMPTS + PromptsHard.PROMPTS + PromptsExpert.PROMPTS + PromptsBoss.PROMPTS
 
 # 出題する難易度の範囲はGameConfig.STAGE_DEFINITIONSで決める。
-static func for_set(set_number: int) -> Array:
+static func for_genre(genre: String, set_number: int) -> Array:
 	var stage := GameConfig.stage_definition(set_number)
-	var result: Array = []
-	for prompt in PROMPTS:
-		var difficulty := int(prompt.get("difficulty", 1))
-		if difficulty >= int(stage["min_difficulty"]) and difficulty <= int(stage["max_difficulty"]):
-			result.append(prompt)
-	return result if not result.is_empty() else PROMPTS.duplicate()
+	return PROMPTS.filter(func(prompt): return prompt["category"] == genre and prompt["difficulty"] >= stage["min_difficulty"] and prompt["difficulty"] <= stage["max_difficulty"])
 
 const DIGRAPH_ROMAJI := {
 	"きゃ": ["kya"], "きゅ": ["kyu"], "きょ": ["kyo"],
