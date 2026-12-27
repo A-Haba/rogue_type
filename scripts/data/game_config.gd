@@ -15,7 +15,7 @@ const STAGE_DEFINITIONS := [
 	{"set": 5, "time": 30.0, "target": 1400, "boss": false, "min_difficulty": 2, "max_difficulty": 3},
 	{"set": 6, "time": 30.0, "target": 1700, "boss": true, "min_difficulty": 3, "max_difficulty": 3},
 	{"set": 7, "time": 30.0, "target": 2200, "boss": false, "min_difficulty": 3, "max_difficulty": 4},
-	{"set": 8, "time": 40.0, "target": 4800, "boss": true, "min_difficulty": 4, "max_difficulty": 4, "genre": "めいさくぶんがく"},
+	{"set": 8, "time": 40.0, "target": 5600, "boss": true, "min_difficulty": 4, "max_difficulty": 4, "genre": "めいさくぶんがく"},
 ]
 # ルート選択で集められるジャンル。お題のcategoryと一致させる。
 const GENRES := [
