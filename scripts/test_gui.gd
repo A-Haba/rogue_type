@@ -164,7 +164,8 @@ func _init() -> void:
 	await _test_low_score_chain_effects(main)
 	await _test_high_score_effects(main)
 	_assert(main.stage_label.text.contains("中ボス"), "boss stage state should be visible")
-	main.typing_game.state.target_score = 1000000
+	# 直前の検証で得た大きな得点とノーミスの加算を合わせても届かない目標にする。
+	main.typing_game.state.target_score = main.typing_game.set_score() * 10
 	main._finish_game()
 	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
 	_press(main, KEY_ENTER)
