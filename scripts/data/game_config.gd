@@ -3,19 +3,19 @@ extends RefCounted
 
 const ROUND_TIME := 30.0
 const TOTAL_SETS := 8
-const BOSS_SETS := [2, 4, 6, 8]
+const BOSS_SETS := [4, 8]
 const TARGET_SCORE_PER_SET := 500
 # targetは「やさしい」での目標。選んだ難易度のtarget_rateを掛けて使う。
-# genreを持つステージは、所持ジャンルに関係なくそのジャンルだけを出題する。所持ジャンルには加えない。
+# genreを持つステージは、そのジャンルと所持ジャンルを交互に出題する。genreは所持ジャンルには加えない。
 const STAGE_DEFINITIONS := [
 	{"set": 1, "time": 30.0, "target": 550, "boss": false, "min_difficulty": 1, "max_difficulty": 1},
-	{"set": 2, "time": 30.0, "target": 650, "boss": true, "min_difficulty": 1, "max_difficulty": 2},
+	{"set": 2, "time": 30.0, "target": 650, "boss": false, "min_difficulty": 1, "max_difficulty": 2},
 	{"set": 3, "time": 30.0, "target": 850, "boss": false, "min_difficulty": 2, "max_difficulty": 2},
-	{"set": 4, "time": 40.0, "target": 1000, "boss": true, "min_difficulty": 3, "max_difficulty": 3, "genre": "はやくちことば"},
+	{"set": 4, "time": 40.0, "target": 1000, "boss": true, "min_difficulty": 2, "max_difficulty": 3, "genre": "はやくちことば"},
 	{"set": 5, "time": 30.0, "target": 1400, "boss": false, "min_difficulty": 2, "max_difficulty": 3},
-	{"set": 6, "time": 30.0, "target": 1700, "boss": true, "min_difficulty": 3, "max_difficulty": 3},
-	{"set": 7, "time": 30.0, "target": 2200, "boss": false, "min_difficulty": 3, "max_difficulty": 4},
-	{"set": 8, "time": 40.0, "target": 5600, "boss": true, "min_difficulty": 4, "max_difficulty": 4, "genre": "めいさくぶんがく"},
+	{"set": 6, "time": 30.0, "target": 1550, "boss": false, "min_difficulty": 3, "max_difficulty": 3},
+	{"set": 7, "time": 30.0, "target": 1850, "boss": false, "min_difficulty": 3, "max_difficulty": 4},
+	{"set": 8, "time": 40.0, "target": 4400, "boss": true, "min_difficulty": 3, "max_difficulty": 4, "genre": "めいさくぶんがく"},
 ]
 # ルート選択で集められるジャンル。お題のcategoryと一致させる。
 const GENRES := [
@@ -176,7 +176,7 @@ static func stage_definition(set_number: int) -> Dictionary:
 			return definition
 	return {"set": set_number, "time": ROUND_TIME, "target": TARGET_SCORE_PER_SET, "boss": BOSS_SETS.has(set_number), "min_difficulty": 1, "max_difficulty": 3}
 
-# 所持ジャンルに関係なく出題する、ステージ専用のジャンル。なければ空文字を返す。
+# 所持ジャンルと交互に出題する、ステージ専用のジャンル。なければ空文字を返す。
 static func stage_genre(set_number: int) -> String:
 	return String(stage_definition(set_number).get("genre", ""))
 

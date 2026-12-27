@@ -363,12 +363,7 @@ func _show_failure() -> void:
 		["獲得スコア", "%d点" % typing_game.set_score()],
 		["目標スコア", "%d点" % target_score],
 		["あと", "%d点" % (target_score - typing_game.set_score())],
-	], "このステージを再挑戦", _reselect_text())
-
-func _reselect_text() -> String:
-	if not typing_game.can_reselect_reward():
-		return ""
-	return "直前の報酬とルートを選び直す" if typing_game.has_route_choice(current_set - 1) else "直前の報酬を選び直す"
+	], "このステージを再挑戦", "直前の報酬とルートを選び直す" if typing_game.can_reselect_reward() else "")
 
 func _show_result() -> void:
 	var state := typing_game.state
@@ -414,10 +409,7 @@ func _select_reward(index: int) -> void:
 		return
 	_play_effect("reward", "報酬獲得！")
 	sound.play("reward")
-	if typing_game.state.is_choosing_route:
-		reward_layer.show_routes("ルートを選択　集めるジャンルは？", selected_rewards, typing_game.roll_route_choices())
-	else:
-		_show_next_stage("「%s」を獲得しました。" % typing_game.state.last_reward)
+	reward_layer.show_routes("ルートを選択　集めるジャンルは？", selected_rewards, typing_game.roll_route_choices())
 	_update_hud()
 
 func _select_route(index: int) -> void:
@@ -425,19 +417,19 @@ func _select_route(index: int) -> void:
 	if not typing_game.add_route(genre):
 		return
 	sound.play("confirm")
-	_show_next_stage("「%s」と、ジャンル「%s」を獲得しました。" % [typing_game.state.last_reward, genre])
+	_show_next_stage(genre)
 	_update_hud()
 
-func _show_next_stage(message: String) -> void:
+func _show_next_stage(genre: String) -> void:
 	reward_layer.close()
 	var is_reselecting := typing_game.state.is_reselecting_reward
 	var next_set := current_set if is_reselecting else current_set + 1
 	var is_boss := GameConfig.BOSS_SETS.has(next_set)
 	var fixed_genre := GameConfig.stage_genre(next_set)
-	dialog.show_dialog("%s STAGE %d%s" % ["RETRY" if is_reselecting else "NEXT", next_set, "　" + GameConfig.stage_type_name(next_set) if is_boss else ""], COLOR_BAD if is_boss else COLOR_GOOD, message, [
+	dialog.show_dialog("%s STAGE %d%s" % ["RETRY" if is_reselecting else "NEXT", next_set, "　" + GameConfig.stage_type_name(next_set) if is_boss else ""], COLOR_BAD if is_boss else COLOR_GOOD, "「%s」と、ジャンル「%s」を獲得しました。" % [typing_game.state.last_reward, genre], [
 		["目標スコア", "%d点" % GameConfig.target_score(next_set, typing_game.difficulty_id)],
 		["制限時間", "%.0f秒" % typing_game.stage_time(next_set)],
-		["出題ジャンル", "所持ジャンル %d種類" % typing_game.state.genre_count() if fixed_genre.is_empty() else "%s（このステージだけ）" % fixed_genre],
+		["出題ジャンル", "所持ジャンル %d種類" % typing_game.state.genre_count() if fixed_genre.is_empty() else "%sと所持ジャンルを交互" % fixed_genre],
 	], "このステージを再挑戦" if is_reselecting else "次のステージへ")
 
 func _start_next_set() -> void:
@@ -467,7 +459,7 @@ func _update_hud() -> void:
 	streak_label.text = "連続正解 %d　正確さ %d%%" % [streak, typing_game.state.accuracy_percent()]
 	var fixed_genre := GameConfig.stage_genre(current_set)
 	var genres_text := GameState.reward_history_text(typing_game.state.genres)
-	genre_label.text = "所持ジャンル: %s" % genres_text if fixed_genre.is_empty() else "出題ジャンル: %s（このステージだけ）　所持: %s" % [fixed_genre, genres_text]
+	genre_label.text = "所持ジャンル: %s" % genres_text if fixed_genre.is_empty() else "交互に出題: %s ／ %s" % [fixed_genre, genres_text]
 	reward_effect_label.text = "報酬効果: %s" % _reward_history_text()
 
 func _update_progress() -> void:

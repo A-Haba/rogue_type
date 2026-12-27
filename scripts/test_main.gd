@@ -39,7 +39,7 @@ func _init() -> void:
 	_assert(GameConfig.REWARD_DEFINITIONS[0].has("description"), "rewards should expose descriptions")
 	var reward_state := GameState.new()
 	_assert(not reward_state.can_select_reward(GameConfig.BOSS_REWARD, 1, GameConfig.BOSS_SETS), "boss rewards require a boss set")
-	_assert(reward_state.can_select_reward(GameConfig.BOSS_REWARD, 2, GameConfig.BOSS_SETS), "boss rewards should be available on boss sets")
+	_assert(reward_state.can_select_reward(GameConfig.BOSS_REWARD, 4, GameConfig.BOSS_SETS), "boss rewards should be available on boss sets")
 	typing_game.state.selected_rewards = [GameConfig.SCORE_MULTIPLIER_REWARD]
 	typing_game.current_prompt = {"kana": "し", "romaji": "shi"}
 	typing_game.current_answers = ["shi"]
@@ -285,7 +285,7 @@ func _test_row_descriptions() -> void:
 	game.state.streak = 5
 	game.state.solved_count = 4
 	game.state.remaining_time = 5.0
-	game.state.current_set = 2
+	game.state.current_set = 4
 	game.state.prompt_time = 1.0
 	game.submit_answer(game.primary_answer())
 	var descriptions := {}
@@ -389,12 +389,13 @@ func _test_prompt_order() -> void:
 		game._next_prompt()
 	_assert(seen.size() == pool_size, "prompts should not repeat until the whole genre appears")
 	var genres := game.state.genres.duplicate()
-	for set_number in [4, 8, 5]:
+	for set_number in [4, 4, 8, 5]:
 		game.state.current_set = set_number
 		game.retry_stage()
 		var fixed_genre := GameConfig.stage_genre(set_number)
 		for index in 10:
-			_assert(game.current_prompt["category"] == (fixed_genre if not fixed_genre.is_empty() else "どうぶつ"), "boss genres should appear only on their own stage")
+			var is_fixed_turn := not fixed_genre.is_empty() and index % 2 == 0
+			_assert(game.current_prompt["category"] == (fixed_genre if is_fixed_turn else "どうぶつ"), "boss genres should alternate with owned genres only on their own stage")
 			game._next_prompt()
 	_assert(game.state.genres == genres, "boss genres should not be carried over")
 
@@ -457,7 +458,7 @@ func _test_route_choices() -> void:
 	_assert(game.state.genres.size() == 4, "retry should keep the genres")
 	game.state.current_set = 7
 	game.add_reward(GameConfig.COMBO_REWARD)
-	_assert(not game.state.is_choosing_route and game.state.waiting_for_next_set, "no route should be offered when only the final boss remains")
+	_assert(game.state.is_choosing_route and game.roll_route_choices().size() == 3, "the final boss also uses owned genres, so a route should be offered before it")
 	game.start()
 	_assert(game.state.genres.size() == 3, "restart should clear the collected genres")
 
@@ -470,11 +471,14 @@ func _test_reward_choices() -> void:
 		_assert(names.size() == 3 and names[0] != names[1] and names[1] != names[2] and names[0] != names[2], "three different rewards should be offered")
 		_assert(not names.has(GameConfig.SCORE_MULTIPLIER_REWARD), "maxed rewards should not be offered")
 		_assert(not names.has(GameConfig.BOSS_REWARD), "boss rewards should not be offered on normal stages")
-	game.start_next_set()
+	for set_number in range(1, GameConfig.TOTAL_SETS + 1):
+		game.state.current_set = set_number
+		_assert(game.is_boss_set() == (set_number in [4, 8]), "only stages 4 and 8 should be bosses")
+	game.state.current_set = 4
 	var boss_choices := game.roll_reward_choices()
-	_assert(not game.state.can_select_reward(GameConfig.CRITICAL_POWER_REWARD, 2, GameConfig.BOSS_SETS), "critical power should require a critical reward")
+	_assert(not game.state.can_select_reward(GameConfig.CRITICAL_POWER_REWARD, 4, GameConfig.BOSS_SETS), "critical power should require a critical reward")
 	game.state.selected_rewards.append(GameConfig.CRITICAL_REWARD)
-	_assert(game.state.can_select_reward(GameConfig.CRITICAL_POWER_REWARD, 2, GameConfig.BOSS_SETS), "critical power should be offered with a critical reward")
+	_assert(game.state.can_select_reward(GameConfig.CRITICAL_POWER_REWARD, 4, GameConfig.BOSS_SETS), "critical power should be offered with a critical reward")
 	_assert(boss_choices.size() == 3 and boss_choices.all(func(definition): return definition["pool"] == "boss"), "boss stages should offer three boss rewards")
 
 func _test_difficulty_and_rank() -> void:
@@ -485,7 +489,7 @@ func _test_difficulty_and_rank() -> void:
 	game.start_next_set()
 	_assert(game.state.target_score == GameConfig.target_score(2, "normal"), "difficulty should apply to every stage")
 	_assert(GameConfig.difficulty_definition("unknown")["id"] == "easy", "an unknown difficulty should fall back to easy")
-	for case in [[15344, "C"], [15345, "B"], [17437, "B"], [17438, "A"], [20924, "A"], [20925, "S"]]:
+	for case in [[13474, "C"], [13475, "B"], [15312, "B"], [15313, "A"], [18374, "A"], [18375, "S"]]:
 		_assert(GameConfig.rank_for(case[0], "easy") == case[1], "rank should change exactly at its boundary: %d" % case[0])
 	_assert(GameConfig.rank_for(0, "easy") == "C" and GameConfig.rank_for(1000000, "hard") == "S", "rank should follow the final score")
 

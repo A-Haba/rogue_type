@@ -126,10 +126,9 @@ func _init() -> void:
 	_assert(not main.is_playing, "next set should not start before input")
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 2, "Enter should start the next set")
-	_assert(main.stage_label.text.contains("中ボス"), "boss stage state should be visible")
+	_assert(main.stage_label.text.contains("通常ステージ"), "stage 2 should be a normal stage")
 	main.typing_game.state.target_score = 100
 	main._finish_game()
-	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
 	_press(main, KEY_R)
 	_assert(main.reward_overlay.visible and main._reward_stack_count(GameConfig.TIME_REWARD) == 0, "R should reselect the last reward")
 	_offer_reward(main, GameConfig.TIME_REWARD)
@@ -146,13 +145,12 @@ func _init() -> void:
 	_assert(main._reward_stack_count(GameConfig.TIME_REWARD) == 1, "Enter retry should keep selected rewards")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
-	_assert(main.effect_counts.get("boss_defeat", 0) == 1, "a cleared boss set should play the defeat effect")
-	_offer_reward(main, GameConfig.BOSS_REWARD)
+	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a normal set should not play the defeat effect")
+	_offer_reward(main, GameConfig.COMBO_REWARD)
 	main.reward_layer.buttons[0].pressed.emit()
 	main.reward_layer.buttons[0].pressed.emit()
-	_assert(main._reward_stack_count(GameConfig.BOSS_REWARD) == 1, "boss reward should be selectable on a boss set")
 	_press(main, KEY_SPACE)
-	_assert(main.is_playing and main.current_set == 3, "boss reward selection should start the next set")
+	_assert(main.is_playing and main.current_set == 3, "clicking a reward and a route should lead to the next set")
 	main.typing_game.state.target_score = 0
 	main._finish_game()
 	_offer_reward(main, GameConfig.TIME_REWARD)
@@ -162,17 +160,30 @@ func _init() -> void:
 	_press(main, KEY_ENTER)
 	_assert(main.is_playing and main.current_set == 4, "second time reward selection should also start the next set")
 	_assert(is_equal_approx(main.remaining_time, GameConfig.stage_definition(4)["time"] + 10.0), "same time reward should stack additively")
-	_assert(main.current_prompt["category"] == "はやくちことば" and main.genre_label.text.contains("このステージだけ"), "stage 4 should use its own genre")
+	_assert(main.current_prompt["category"] == "はやくちことば" and main.genre_label.text.contains("交互に出題"), "stage 4 should start with its own genre")
 	await _test_low_score_chain_effects(main)
 	await _test_high_score_effects(main)
+	_assert(main.stage_label.text.contains("中ボス"), "boss stage state should be visible")
+	main.typing_game.state.target_score = 1000000
+	main._finish_game()
+	_assert(main.effect_counts.get("boss_defeat", 0) == 0, "a failed boss set should not play the defeat effect")
+	_press(main, KEY_ENTER)
+	main.typing_game.state.target_score = 0
+	main._finish_game()
+	_assert(main.effect_counts.get("boss_defeat", 0) == 1, "a cleared boss set should play the defeat effect")
+	_offer_reward(main, GameConfig.BOSS_REWARD)
+	_press(main, KEY_1)
+	_press(main, KEY_1)
+	_assert(main._reward_stack_count(GameConfig.BOSS_REWARD) == 1, "boss reward should be selectable on a boss set")
+	_press(main, KEY_ENTER)
+	_assert(main.is_playing and main.current_set == 5, "boss reward selection should start the next set")
 	while main.current_set < main.TOTAL_SETS:
 		main.typing_game.state.target_score = 0
 		main._finish_game()
 		_press(main, KEY_1)
-		if main.typing_game.state.is_choosing_route:
-			_press(main, KEY_1)
+		_press(main, KEY_1)
 		_press(main, KEY_ENTER)
-	_assert(main.current_prompt["category"] == "めいさくぶんがく", "the final boss should use its own genre")
+	_assert(main.current_prompt["category"] == "めいさくぶんがく", "the final boss should start with its own genre")
 	_assert(main.is_playing and main.stage_label.text.contains("ラスボス"), "the last stage should be the final boss")
 	main.typing_game.state.target_score = 100000
 	main._finish_game()
